@@ -15,7 +15,7 @@ from velDebug import VelocityOnlinePlot
 DIMS = 4                    # (DO NOT CHANGE) 4 is the state space of a single state, fixed value for bounding box (u, v, w, h)
 MAX_PENALTY = 1.0           # (DO NOT CHANGE) Max value of track penalty. Here, max penalty is constant as 1.0 to adapt the probability manner. 
 CAM_FPS = 30                # Camera frames per second, which is used to record images. If this value is unknown, you can set an approximate value
-HIST_BUFFER = 10             # The maximum number of previous optimal states of a track   
+HIST_BUFFER = 10            # The maximum number of previous optimal states of a track, used for its velocity regression    
 ID_TIMEOUT = 50             # Frames before a warn track is deleted, track age and penalty should be adjusted depending on ID_TIMEOUT
 DETECTION_THRESH = 0.86     # Detection confidence threshold to decide if a new track is created
 TRACK_RECOVERY = 0.9        # If the best fitness particle of warn track, has fitness to its optimal state, bigger than this threshold, its age and penalty will be reduced 
@@ -1484,3 +1484,4 @@ class GenTrack:
         warn_tracks_visualization(frame_viz, self.tracks_lost_count, self.targets, self.track_ids, DIMS)
 
         return self.targets, self.track_ids, self.track_classes, frame_viz
+
