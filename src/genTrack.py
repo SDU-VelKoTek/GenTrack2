@@ -15,7 +15,7 @@ from velDebug import VelocityOnlinePlot
 DIMS = 4                    # (DO NOT CHANGE) 4 is the state space of a single state, fixed value for bounding box (u, v, w, h)
 MAX_PENALTY = 1.0           # (DO NOT CHANGE) Max value of track penalty. Here, max penalty is constant as 1.0 to adapt the probability manner. 
 CAM_FPS = 30                # Camera frames per second, which is used to record images. If this value is unknown, you can set an approximate value
-HIST_BUFFER = 10            # The maximum number of previous optimal states of a track, used for its velocity regression    
+HIST_BUFFER = 30            # The maximum number of previous optimal states of a track, used for its velocity regression   
 ID_TIMEOUT = 50             # Frames before a warn track is deleted, track age and penalty should be adjusted depending on ID_TIMEOUT
 DETECTION_THRESH = 0.86     # Detection confidence threshold to decide if a new track is created
 TRACK_RECOVERY = 0.9        # If the best fitness particle of warn track, has fitness to its optimal state, bigger than this threshold, its age and penalty will be reduced 
@@ -55,7 +55,7 @@ class GenTrack:
         nbins = 9   
         self.hog = cv2.HOGDescriptor(winSize, blockSize, blockStride, cellSize, nbins) 
 
-        self.velPlot = VelocityOnlinePlot(target_id=28, M = 200)
+        self.velPlot = VelocityOnlinePlot(target_id=28, M = 200, integratedVel=True)
 
     ######################################################################################################################################################
     ##################################################### GenTrack: Common Operators and Functions  ######################################################
@@ -849,16 +849,23 @@ class GenTrack:
         return matched_particle_set_indices, matched_detection_indices
 
     ### Velocity regression for a single target
-    def vel_regression(self, state_history):
-        if len(state_history) < 2:
+    def vel_regression(self, state_history, min_frames):
+        """
+        'state_history': previous states of a target
+        'min_frames': the velocity regression is only used if the number of previous frames more than 'min_frames'
+        """
+        if len(state_history) < min_frames:                 
             return np.zeros_like(state_history[0])
         
         vel = []
         state_series = np.array(state_history)
         t = np.arange(len(state_series))
         for dim in range(state_series.shape[1]):
-            coeffs = np.polyfit(t, state_series[:, dim], deg=1)
-            vel.append(coeffs[0])
+            #coeffs = np.polyfit(t, state_series[:, dim], deg=1)
+            #vel.append(coeffs[0])
+            y = state_series[:, dim]
+            slope = np.cov(t, y, bias=True)[0,1] / np.var(t)
+            vel.append(slope)
 
         return np.array(vel)
 
@@ -943,9 +950,22 @@ class GenTrack:
             ## UPDATE STATE OF WARN TRACKS BY TREND_SEED VEL #
             min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
             if np.linalg.norm(trend_vel) > min_vel:
-                targets[unmatched_set][:2] += 0.9*trend_vel
-                ####### How to use adaptive gain, but not 0.8 ????????
-                ####### Should also update (w,h) ??????????
+
+                #######################################################################################
+                ########## TESTING ADAPTIE GAIN FOR STATE UPDATES, USING tracks_lost_count of WARN TRACKS
+                #warn_gain = max(0.0, 1.0 - tracks_lost_count[unmatched_target_ID] / ID_TIMEOUT)
+                #warn_gain = min(1.0, tracks_lost_count[unmatched_target_ID] / ID_TIMEOUT)
+                #warn_gain = max(warn_gain, 0.5)
+                #disp = warn_gain * trend_vel
+                #max_vel = min_vel * 50.0
+                #if np.linalg.norm(disp) > max_vel:
+                #    disp = disp / np.linalg.norm(disp) * max_vel
+
+                #targets[unmatched_set][:2] += disp
+                #######################################################################################
+                targets[unmatched_set][:2] += trend_vel
+                #targets[unmatched_set] += velocities[unmatched_set]
+                #######################################################################################
 
             ###### UPDATE TRACK HISTORY FOR WARN TRACKS ######
             track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
@@ -1011,7 +1031,7 @@ class GenTrack:
         updated_velocities = np.zeros_like(targets, dtype=float)
         for i, tid in enumerate(track_ids):
             state_history = track_histories[tid]
-            trend_vel = self.vel_regression(state_history)
+            trend_vel = self.vel_regression(state_history, history_buffer/3.0)
 
             #if len(state_history) >=2:
             #    vel_series = [state_history[k] - state_history[k-1] for k in range(1, len(state_history))]
@@ -1484,4 +1504,3 @@ class GenTrack:
         warn_tracks_visualization(frame_viz, self.tracks_lost_count, self.targets, self.track_ids, DIMS)
 
         return self.targets, self.track_ids, self.track_classes, frame_viz
-
