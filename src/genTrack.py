@@ -18,7 +18,7 @@ CAM_FPS = 30                # Camera frames per second, which is used to record 
 HIST_BUFFER = 30            # The maximum number of previous optimal states of a track, used for its velocity regression   
 ID_TIMEOUT = 50             # Frames before a warn track is deleted, track age and penalty should be adjusted depending on ID_TIMEOUT
 DETECTION_THRESH = 0.86     # Detection confidence threshold to decide if a new track is created
-TRACK_RECOVERY = 0.9        # If the best fitness particle of warn track, has fitness to its optimal state, bigger than this threshold, its age and penalty will be reduced 
+TRACK_RECOVERY = 0.90       # If the best fitness particle of warn track, has fitness to its optimal state, bigger than this threshold, its age and penalty will be reduced 
 
 # Particle parameters
 SAMPLING_TYPE = 'target'    # Sampling from previous optimal states of targets ('target'), or from previous particles ('particle')
@@ -55,7 +55,7 @@ class GenTrack:
         nbins = 9   
         self.hog = cv2.HOGDescriptor(winSize, blockSize, blockStride, cellSize, nbins) 
 
-        self.velPlot = VelocityOnlinePlot(target_id=28, M = 200, integratedVel=True)
+        #self.velPlot = VelocityOnlinePlot(target_id=28, M = 200, integratedVel=True)
 
     ######################################################################################################################################################
     ##################################################### GenTrack: Common Operators and Functions  ######################################################
@@ -334,7 +334,7 @@ class GenTrack:
         fitness_score = lambda_similarity * similarity_fitness + lambda_motion * motion_fitness
        # print("Similarity fitness: %f, Individual Fitness: %f"%(similarity_fitness, fitness_score))
 
-        return fitness_score
+        return fitness_score, similarity_fitness
 
     # Update velocity and position for each particle
     def update_velocity_position(self, particle, personal_best, global_best, w, c1, c2, target_prev_state):
@@ -389,10 +389,10 @@ class GenTrack:
         optimized_particles = np.copy(initial_particles)
         
         # Personal best positions and fitness for each particle
-        personal_bests = [[{'position': particle, 'fitness': -np.inf, 'pre_match': -np.inf} for particle in target_particles] for target_particles in initial_particles]
+        personal_bests = [[{'position': particle, 'fitness': -np.inf, 'pre_match': -np.inf, 'his_sim': -np.inf} for particle in target_particles] for target_particles in initial_particles]
 
         # Initialize global best positions and fitness for each target
-        global_bests = [{'position': None, 'fitness': -np.inf, 'pre_match': -np.inf} for _ in range(len(targets))]
+        global_bests = [{'position': None, 'fitness': -np.inf, 'pre_match': -np.inf, 'his_sim': -np.inf} for _ in range(len(targets))]
 
         # Loop through the number of optimization iterations
         for iteration in range(num_iterations):
@@ -409,9 +409,9 @@ class GenTrack:
                 # Loop through each particle of the current target
                 for i, particle in enumerate(target_particles):
                     # Fitness score between current particle and previous state (allow consistency)
-                    fitness_from_previous_state = self.individual_fitness(target_prev_state[:4], previous_frame, particle[:4], current_frame)
+                    fitness_from_previous_state, his_sim = self.individual_fitness(target_prev_state[:4], previous_frame, particle[:4], current_frame)
                     # Fitness score between current particle and its personal best (allow exploration)
-                    fitness_from_personal_best = self.individual_fitness(personal_bests[target_idx][i]['position'][:4], current_frame, particle[:4], current_frame)
+                    fitness_from_personal_best, exp_sim = self.individual_fitness(personal_bests[target_idx][i]['position'][:4], current_frame, particle[:4], current_frame)
                     # Total fitness: Combine both fitness scores (from previous state and personal best)
                     fitness = consistent_rate * fitness_from_previous_state + exploration_rate * fitness_from_personal_best
 
@@ -420,6 +420,7 @@ class GenTrack:
                         personal_bests[target_idx][i]['position'] = np.copy(particle)
                         personal_bests[target_idx][i]['fitness'] = fitness
                         personal_bests[target_idx][i]['pre_match'] = fitness_from_previous_state
+                        personal_bests[target_idx][i]['his_sim'] = his_sim
 
                         # Update global best (if current fitness is better for this target)
                         # If particle is identical to the previous optimal state while target is moving: if global best is identical to the previous optimal state => check again
@@ -428,6 +429,7 @@ class GenTrack:
                             global_bests[target_idx]['position'] = np.copy(particle)
                             global_bests[target_idx]['fitness'] = fitness
                             global_bests[target_idx]['pre_match'] = fitness_from_previous_state
+                            global_bests[target_idx]['his_sim'] = his_sim 
                     
                 # Update particle velocities and positions
                 for i, particle in enumerate(target_particles):
@@ -563,10 +565,10 @@ class GenTrack:
         optimized_particles = np.copy(initial_particles)
         
         # Personal best positions and fitness for each particle
-        personal_bests = [[{'position': particle, 'fitness': -np.inf, 'pre_match': -np.inf} for particle in target_particles] for target_particles in initial_particles]
+        personal_bests = [[{'position': particle, 'fitness': -np.inf, 'pre_match': -np.inf, 'his_sim': -np.inf} for particle in target_particles] for target_particles in initial_particles]
 
         # Initialize global best positions and fitness for each target
-        global_bests = [{'position': None, 'fitness': -np.inf, 'pre_match': -np.inf} for _ in range(len(targets))]
+        global_bests = [{'position': None, 'fitness': -np.inf, 'pre_match': -np.inf, 'his_sim': -np.inf} for _ in range(len(targets))]
 
         # Neighbors of all targets
         neighbors = []
@@ -590,9 +592,9 @@ class GenTrack:
                 # Loop through each particle of the current target
                 for i, particle in enumerate(target_particles):
                     # Fitness score between current particle and previous state (allow consistency)
-                    fitness_from_previous_state = self.individual_fitness(target_prev_state[:4], previous_frame, particle[:4], current_frame)
+                    fitness_from_previous_state, his_sim = self.individual_fitness(target_prev_state[:4], previous_frame, particle[:4], current_frame)
                     # Fitness score between current particle and its personal best (allow exploration)
-                    fitness_from_personal_best = self.individual_fitness(personal_bests[target_idx][i]['position'][:4], current_frame, particle[:4], current_frame)
+                    fitness_from_personal_best, exp_sim = self.individual_fitness(personal_bests[target_idx][i]['position'][:4], current_frame, particle[:4], current_frame)
                     # Social contribution to fitness score
                     fitness_social = self.social_fitness(particle, targets, velocities, neighbors[target_idx])
                     # Total fitness: Combine both fitness scores (from previous state and personal best)
@@ -605,6 +607,7 @@ class GenTrack:
                         personal_bests[target_idx][i]['position'] = np.copy(particle)
                         personal_bests[target_idx][i]['fitness'] = fitness
                         personal_bests[target_idx][i]['pre_match'] = fitness_from_previous_state
+                        personal_bests[target_idx][i]['his_sim'] = his_sim
 
                         # Update global best (if current fitness is better for this target)
                         # If particle is identical to the previous optimal state while target is moving: if global best is identical to the previous optimal state => check again
@@ -613,6 +616,7 @@ class GenTrack:
                             global_bests[target_idx]['position'] = np.copy(particle)
                             global_bests[target_idx]['fitness'] = fitness
                             global_bests[target_idx]['pre_match'] = fitness_from_previous_state
+                            global_bests[target_idx]['his_sim'] = his_sim
                     
                 # Update particle velocities and positions
                 for i, particle in enumerate(target_particles):
@@ -705,7 +709,7 @@ class GenTrack:
             max_dist = 0.65 * (np.sqrt(detection[2] * detection[2] + detection[3] * detection[3]))
 
         if np.linalg.norm(particle_box[2:]) / np.linalg.norm(detection_box[2:]) > 1.5 or np.linalg.norm(detection_box[2:]) / np.linalg.norm(particle_box[2:]) > 1.5:   
-            max_dist /= 1.5
+            max_dist /= 2.0
         
         if cost_function == 'IoU':
             iou = self.compute_iou(particle_box, detection_box)
@@ -1018,7 +1022,8 @@ class GenTrack:
                 next_id += 1
                 # Particles of new targets will be generated inside particle_generation() in the next frame
             else:
-                print("[Unmatched Detection] Low confidence detection will not be used to create a new track:",detection_idx, confidences[detection_idx])
+                #print("[Unmatched Detection] Low confidence detection will not be used to create a new track:",detection_idx, confidences[detection_idx])
+                pass
 
 
         ############################################################################
@@ -1057,7 +1062,7 @@ class GenTrack:
 
     ################################################################ GenTrack Strengthen #################################################################
 
-    def GenTrack_Strengthen(self, current_frame, detections, confidences, classes,  previous_frame, targets, track_ids, track_classes, velocities, tracks_lost_count, track_penalties, next_id, particles):
+    def GenTrack_Strengthen(self, current_frame, detections, confidences, classes,  previous_frame, targets, track_ids, track_classes, velocities, tracks_lost_count, track_penalties, next_id, particles, track_histories, history_buffer):
         """
         Process a single frame.
         'current_frame' and 'previous_frame': image frames at the preceding and current time steps, respectively
@@ -1072,6 +1077,7 @@ class GenTrack:
         'next_id': the next number to assign to current detections without matches to previous tracks, as new tracks (new IDs)
         'track_classes': types of target objects, if you do not care about object type => then, ignore this
         'particles': particles of targets at the preceding frame
+        track_histories': includes maximum "history_buffer" number of previous tracks of objects
         Motion noises: position, size, and velocity noises are updated adaptively based on 'w' and 'h' of each target (previous frame)
         Maximum velocities are also based on 'w' and 'h' of each target (previous frame) 
         """
@@ -1095,23 +1101,66 @@ class GenTrack:
 
             matched_target_ID = track_ids[i]
             #print("matched track ID:",matched_target_ID)
+
+            if matched_target_ID == 28:
+                print("History similarity of the best fitness particle of matched ID %d: %f"%(matched_target_ID, best_particles4targets[i]['his_sim']))
+
+            ######################################################
             targets[i] = detections[j]
+            ######################################################
+            ### Almost same as targets[i] = detections[j], maybe the center is fluctuated itself
+            #prev_state = targets[i]
+            #targets[i][:2] = detections[j][:2]
+            #targets[i][2] = (prev_state[2] + detections[j][2]) / 2
+            #targets[i][3] = (prev_state[3] + detections[j][3]) / 2
+            ######################################################
+
             track_classes[i] = classes[j]
             if matched_target_ID in tracks_lost_count:
                 tracks_lost_count[matched_target_ID] = 0
                 track_penalties[matched_target_ID] = 0.0 
 
+
+
+            ##################################################
+            ##### UPDATE TRACK HISTORY FOR STRONG TRACKS #####
+            track_histories[matched_target_ID].append(targets[i].copy())
+            if len(track_histories[matched_target_ID]) > history_buffer:
+                track_histories[matched_target_ID].pop(0)
+            ##################################################
+
+
+
         # Process unmatched tracks (using indices, real IDs will be retrieved from track_ids)
         unmatched_particle_set_indices = set(range(len(track_ids))) - set(matched_particle_set_indices)
         for unmatched_set in unmatched_particle_set_indices:
+
+            unmatched_target_ID = track_ids[unmatched_set]
+
             # Update the state of unmatched track by its PSO global best
             global_best = best_particles4targets[unmatched_set]['position']
             targets[unmatched_set] = np.array(global_best[:4], dtype=int)
 
+            if unmatched_target_ID == 28:
+                print("History similarity of the best fitness particle of unmatched ID %d: %f"%(unmatched_target_ID, best_particles4targets[unmatched_set]['his_sim']))
 
-            min_vel = 0.3 * np.sqrt(targets[unmatched_set][2] * targets[unmatched_set][2] + targets[unmatched_set][3] * targets[unmatched_set][3])
-            if np.linalg.norm(velocities[unmatched_set][:2]) > min_vel:
-                targets[unmatched_set][:2] += np.array(velocities[unmatched_set][:2], dtype=int)
+            ##################################################
+            ########### OBTAINED TREND-SEED VELOCITY #########
+            trend_vel = velocities[unmatched_set][:2]
+            
+            ## UPDATE STATE OF WARN TRACKS BY TREND_SEED VEL #
+            min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
+            if np.linalg.norm(trend_vel) > min_vel:
+
+                #######################################################################################
+                targets[unmatched_set][:2] += trend_vel
+                #######################################################################################
+
+            ###### UPDATE TRACK HISTORY FOR WARN TRACKS ######
+            track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
+            if len(track_histories[unmatched_target_ID]) > history_buffer:
+                track_histories[unmatched_target_ID].pop(0)
+            ##################################################
 
             _dynamic_penalty = 0.0
             if np.linalg.norm(np.array(targets[unmatched_set]) - np.array(previous_targets[unmatched_set])) < 1e-3:
@@ -1145,8 +1194,6 @@ class GenTrack:
             #print("Unmatched ID", track_ids[unmatched_set])
             #print("Global best:", global_best, best_particles4targets[unmatched_set]['pre_match'])
 
-            unmatched_target_ID = track_ids[unmatched_set]
-
             if _entrance_penalty > 0.0:
                 tracks_lost_count[unmatched_target_ID] += 3*int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty))
                 #print("increase",int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty)))
@@ -1170,6 +1217,7 @@ class GenTrack:
         # Increment unmatched track counters and remove expired tracks
         tracks_lost_count = {tid: count for tid, count in tracks_lost_count.items() if count <= ID_TIMEOUT}
         track_penalties = {tid: penalty for tid, penalty in track_penalties.items() if tid in tracks_lost_count}
+        track_histories = {tid: hist_state for tid, hist_state in track_histories.items() if tid in tracks_lost_count}
 
         # Filter out expired tracks from `track_ids` and `targets`
         valid_indices = [i for i, tid in enumerate(track_ids) if tid in tracks_lost_count]
@@ -1191,14 +1239,39 @@ class GenTrack:
                 tracks_lost_count[next_id] = 0
                 track_penalties[next_id] = 0.0
                 track_ids = np.append(track_ids, next_id)
+                track_histories[next_id] = [new_target.copy()]
                 next_id += 1
                 # Particles of new targets will be generated inside particle_generation() in the next frame
             else:
-                print("[Unmatched Detection] Low confidence detection will not be used to create a new track:",detection_idx, confidences[detection_idx])
+                #print("[Unmatched Detection] Low confidence detection will not be used to create a new track:",detection_idx, confidences[detection_idx])
+                pass
 
-        updated_velocities = targets - previous_targets
-        # Can be averaged with "velocities" => to smothening targets' velocities for the next frame
-        updated_velocities[:len(velocities)] = (0.5*updated_velocities[:len(velocities)] + 0.5*velocities) 
+        ############################################################################
+        ##### Update velocity for the particle generation in the next step
+        ##### Simple smoothening using Low Pass Filter
+        #updated_velocities = targets - previous_targets
+        #updated_velocities[:len(velocities)] = (0.5*updated_velocities[:len(velocities)] + 0.5*velocities)
+
+        ##### Smoothening velocities by using updated "track_histories"
+        updated_velocities = np.zeros_like(targets, dtype=float)
+        for i, tid in enumerate(track_ids):
+            state_history = track_histories[tid]
+            trend_vel = self.vel_regression(state_history, history_buffer/3.0)
+
+            #if len(state_history) >=2:
+            #    vel_series = [state_history[k] - state_history[k-1] for k in range(1, len(state_history))]
+            #    temporal_weights = np.linspace(1, len(vel_series), num=len(vel_series))
+            #    temporal_weights /= np.sum(temporal_weights)
+            #    trend_vel = np.sum([weight * vel for weight, vel in zip(temporal_weights, vel_series)], axis=0)
+            #else:
+            #    trend_vel = np.zeros_like(targets[i], dtype=float)
+            
+            updated_velocities[i] = trend_vel
+
+        # Plus Low Pass Filter
+        trend_gain = 0.5
+        updated_velocities[:len(velocities)] = trend_gain * updated_velocities[:len(velocities)] + (1.0 - trend_gain) * velocities    
+
 
         #print("tracks_lost_count:", tracks_lost_count)
         #print("track_penalties:", track_penalties)
@@ -1206,11 +1279,11 @@ class GenTrack:
         #print("track ids", track_ids)
         #print("=============================")
         
-        return targets, track_ids, track_classes, tracks_lost_count, track_penalties, next_id, updated_velocities, particles
+        return targets, track_ids, track_classes, tracks_lost_count, track_penalties, next_id, updated_velocities, particles, track_histories
 
     ################################################################## GenTrack Super ####################################################################
 
-    def GenTrack_Super(self, current_frame, detections, confidences, classes, previous_frame, targets, track_ids, track_classes, velocities, tracks_lost_count, track_penalties, next_id, particles):
+    def GenTrack_Super(self, current_frame, detections, confidences, classes, previous_frame, targets, track_ids, track_classes, velocities, tracks_lost_count, track_penalties, next_id, particles, track_histories, history_buffer):
         """
         Process a single frame.
         'current_frame' and 'previous_frame': image frames at the preceding and current time steps, respectively
@@ -1225,6 +1298,7 @@ class GenTrack:
         'next_id': the next number to assign to current detections without matches to previous tracks, as new tracks (new IDs)
         'track_classes': types of target objects, if you do not care about object type => then, ignore this
         'particles': particles of targets at the preceding frame
+        'track_histories': includes maximum "history_buffer" number of previous tracks of objects
         Motion noises: position, size, and velocity noises are updated adaptively based on 'w' and 'h' of each target (previous frame)
         Maximum velocities are also based on 'w' and 'h' of each target (previous frame) 
         """
@@ -1250,20 +1324,82 @@ class GenTrack:
 
             matched_target_ID = track_ids[i]
             #print("matched track ID:",matched_target_ID)
+
+
+
+            ######################################################
             targets[i] = detections[j]
+            ######################################################
+            ### Almost same as targets[i] = detections[j], maybe the center is fluctuated itself
+            #prev_state = targets[i]
+            #targets[i][:2] = detections[j][:2]
+            #targets[i][2] = (prev_state[2] + detections[j][2]) / 2
+            #targets[i][3] = (prev_state[3] + detections[j][3]) / 2
+            ######################################################
+
+
+
             track_classes[i] = classes[j]
             if matched_target_ID in tracks_lost_count:
                 tracks_lost_count[matched_target_ID] = 0
                 track_penalties[matched_target_ID] = 0.0 
+
+
+            ##################################################
+            ##### UPDATE TRACK HISTORY FOR STRONG TRACKS #####
+            track_histories[matched_target_ID].append(targets[i].copy())
+            if len(track_histories[matched_target_ID]) > history_buffer:
+                track_histories[matched_target_ID].pop(0)
+            ##################################################
 
         # Process unmatched tracks (using indices, real IDs will be retrieved from track_ids)
         unmatched_particle_set_indices = set(range(len(track_ids))) - set(matched_particle_set_indices)
         #print("Matches:", matched_particle_set_indices)
         #print("Unmatches:", unmatched_particle_set_indices)
         for unmatched_set in unmatched_particle_set_indices:
+
+            unmatched_target_ID = track_ids[unmatched_set]
+
             # Update the state of unmatched track by its PSO global best
             global_best = best_particles4targets[unmatched_set]['position']
             targets[unmatched_set] = np.array(global_best[:4], dtype=int)
+
+            if track_ids[unmatched_set] == 28:
+                print("History similarity of the best fitness particle of ID %d: %f"%(track_ids[unmatched_set], best_particles4targets[unmatched_set]['his_sim']))
+
+
+
+            ##################################################
+            ########### OBTAINED TREND-SEED VELOCITY #########
+            trend_vel = velocities[unmatched_set][:2]
+            
+            ## UPDATE STATE OF WARN TRACKS BY TREND_SEED VEL #
+            min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
+            if np.linalg.norm(trend_vel) > min_vel:
+
+                #######################################################################################
+                ########## TESTING ADAPTIE GAIN FOR STATE UPDATES, USING tracks_lost_count of WARN TRACKS
+                #warn_gain = max(0.0, 1.0 - tracks_lost_count[unmatched_target_ID] / ID_TIMEOUT)
+                #warn_gain = min(1.0, tracks_lost_count[unmatched_target_ID] / ID_TIMEOUT)
+                #warn_gain = max(warn_gain, 0.5)
+                #disp = warn_gain * trend_vel
+                #max_vel = min_vel * 50.0
+                #if np.linalg.norm(disp) > max_vel:
+                #    disp = disp / np.linalg.norm(disp) * max_vel
+
+                #targets[unmatched_set][:2] += disp
+                #######################################################################################
+                targets[unmatched_set][:2] += trend_vel
+                #targets[unmatched_set] += velocities[unmatched_set]
+                #######################################################################################
+
+            ###### UPDATE TRACK HISTORY FOR WARN TRACKS ######
+            track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
+            if len(track_histories[unmatched_target_ID]) > history_buffer:
+                track_histories[unmatched_target_ID].pop(0)
+            ##################################################
+
+
 
             _dynamic_penalty = 0.0
             if np.linalg.norm(np.array(targets[unmatched_set]) - np.array(previous_targets[unmatched_set])) < 1e-3:
@@ -1373,8 +1509,6 @@ class GenTrack:
             #print("Unmatched ID", track_ids[unmatched_set])
             #print("Global best:", global_best, best_particles4targets[unmatched_set]['pre_match'])
 
-            unmatched_target_ID = track_ids[unmatched_set]
-
             if _entrance_penalty > 0.0:
                 tracks_lost_count[unmatched_target_ID] += 3*int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty))
                 #print("increase",int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty)))
@@ -1399,6 +1533,7 @@ class GenTrack:
         # Increment unmatched track counters and remove expired tracks
         tracks_lost_count = {tid: count for tid, count in tracks_lost_count.items() if count <= ID_TIMEOUT}
         track_penalties = {tid: penalty for tid, penalty in track_penalties.items() if tid in tracks_lost_count}
+        track_histories = {tid: hist_state for tid, hist_state in track_histories.items() if tid in tracks_lost_count}
 
         # Filter out expired tracks from `track_ids` and `targets`
         valid_indices = [i for i, tid in enumerate(track_ids) if tid in tracks_lost_count]
@@ -1422,15 +1557,39 @@ class GenTrack:
                 tracks_lost_count[next_id] = 0
                 track_penalties[next_id] = 0.0
                 track_ids = np.append(track_ids, next_id)
+                track_histories[next_id] = [new_target.copy()]
                 next_id += 1
                 # Particles of new targets will be generated inside particle_generation() in the next frame
             else:
                 #print("[Unmatched Detection] Low confidence detection will not be used to create a new track:",detection_idx, confidences[detection_idx])
                 pass
 
-        updated_velocities = targets - previous_targets
-        # Can be averaged with "velocities" => to smothening targets' velocities for the next frame
-        updated_velocities[:len(velocities)] = (0.5*updated_velocities[:len(velocities)] + 0.5*velocities) 
+        ############################################################################
+        ##### Update velocity for the particle generation in the next step
+        ##### Simple smoothening using Low Pass Filter
+        #updated_velocities = targets - previous_targets
+        #updated_velocities[:len(velocities)] = (0.5*updated_velocities[:len(velocities)] + 0.5*velocities)
+
+        ##### Smoothening velocities by using updated "track_histories"
+        updated_velocities = np.zeros_like(targets, dtype=float)
+        for i, tid in enumerate(track_ids):
+            state_history = track_histories[tid]
+            trend_vel = self.vel_regression(state_history, history_buffer/3.0)
+
+            #if len(state_history) >=2:
+            #    vel_series = [state_history[k] - state_history[k-1] for k in range(1, len(state_history))]
+            #    temporal_weights = np.linspace(1, len(vel_series), num=len(vel_series))
+            #    temporal_weights /= np.sum(temporal_weights)
+            #    trend_vel = np.sum([weight * vel for weight, vel in zip(temporal_weights, vel_series)], axis=0)
+            #else:
+            #    trend_vel = np.zeros_like(targets[i], dtype=float)
+            
+            updated_velocities[i] = trend_vel
+
+        # Plus Low Pass Filter
+        trend_gain = 0.5
+        updated_velocities[:len(velocities)] = trend_gain * updated_velocities[:len(velocities)] + (1.0 - trend_gain) * velocities    
+
 
         #print("tracks_lost_count:", tracks_lost_count)
         #print("track_penalties:", track_penalties)
@@ -1438,7 +1597,7 @@ class GenTrack:
         #print("track ids", track_ids)
         #print("=============================")
         
-        return targets, track_ids, track_classes, tracks_lost_count, track_penalties, next_id, updated_velocities, particles
+        return targets, track_ids, track_classes, tracks_lost_count, track_penalties, next_id, updated_velocities, particles, track_histories
 
     ################################################################## GenTrack Update ###################################################################
     def updates(self, current_frame, detections, confidences, classes):
@@ -1483,10 +1642,10 @@ class GenTrack:
             if self.level == 'Simple':
                 self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.track_penalties, self.next_id, self.velocities, self.particles, self.track_histories = self.GenTrack_Simple(current_frame, detections, confidences, classes, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.track_penalties, self.next_id, self.particles, self.track_histories, HIST_BUFFER)
             elif self.level == 'Strengthen':
-                self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.track_penalties, self.next_id, self.velocities, self.particles = self.GenTrack_Strengthen(current_frame, detections, confidences, classes, self.previous_frame, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.track_penalties, self.next_id, self.particles)
+                self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.track_penalties, self.next_id, self.velocities, self.particles, self.track_histories = self.GenTrack_Strengthen(current_frame, detections, confidences, classes, self.previous_frame, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.track_penalties, self.next_id, self.particles, self.track_histories, HIST_BUFFER)
                 self.previous_frame = current_frame
             elif self.level == 'Super':
-                self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.track_penalties, self.next_id, self.velocities, self.particles = self.GenTrack_Super(current_frame, detections, confidences, classes, self.previous_frame, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.track_penalties, self.next_id, self.particles)
+                self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.track_penalties, self.next_id, self.velocities, self.particles, self.track_histories = self.GenTrack_Super(current_frame, detections, confidences, classes, self.previous_frame, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.track_penalties, self.next_id, self.particles, self.track_histories, HIST_BUFFER)
                 self.previous_frame = current_frame
             else:
                 print("Please check again the name of tracker ... ")
@@ -1496,7 +1655,7 @@ class GenTrack:
             #print("Previous velocities", self.velocities)
             #print(self.particles)
 
-            self.velPlot.update(self.track_ids, self.velocities)
+            #self.velPlot.update(self.track_ids, self.velocities)
 
         #particle_visualization(frame_viz, self.particles, DIMS)
         detection_visualization(frame_viz, detections, confidences)
