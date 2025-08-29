@@ -37,7 +37,8 @@ class GenTrack:
         self.targets = []                   # Contain all states of current targets
         self.track_ids = []                 # Contain all IDs of current targets
         self.velocities = []                # Contain all velocities of current targets
-        self.track_lost_count = {}          # Contain all ages of current targets
+        self.tracks_lost_count = {}         # Contain all numbers of consecutively unmatched frames of current targets
+        self.tracks_age = {}                # Contain all ages of current targets
         self.track_penalties = {}           # Contain all penalties of current targets
         self.track_histories = {}           # Contain maximum "HIST_BUFFER" optimal states of objects in previous frames
         self.next_id = 0
@@ -852,7 +853,7 @@ class GenTrack:
         
         return matched_particle_set_indices, matched_detection_indices
 
-    ### Velocity regression for a single target
+    ### Velocity regression for a single target (Linear regression)
     def vel_regression(self, state_history, min_frames):
         """
         'state_history': previous states of a target
@@ -865,7 +866,7 @@ class GenTrack:
         state_series = np.array(state_history)
         t = np.arange(len(state_series))
         for dim in range(state_series.shape[1]):
-            #coeffs = np.polyfit(t, state_series[:, dim], deg=1)
+            #coeffs = np.polyfit(t, state_series[:, dim], deg=2)
             #vel.append(coeffs[0])
             y = state_series[:, dim]
             slope = np.cov(t, y, bias=True)[0,1] / np.var(t)
@@ -873,10 +874,114 @@ class GenTrack:
 
         return np.array(vel)
 
+
+    ### Theil-Sen regression with jump rejection (fixed threshold for all objects)
+    def vel_regression2(self, state_history, min_frames, jump_thresh=0.8):
+        """
+        Robust velocity using Theil-Sen regression, rejecting full-state outliers.
+
+        Args:
+            state_history: list of previous states [x, y, w, h]
+            min_frames: minimum number of frames to compute velocity
+            jump_thresh: L2 norm threshold to consider a frame as a jump/outlier
+
+        Returns:
+            np.array of velocities
+        """
+        if len(state_history) < min_frames:
+            return np.zeros_like(state_history[0])
+
+        state_series = np.array(state_history)
+        n = len(state_series)
+        t = np.arange(n)
+
+        # Step 1: compute frame-to-frame vector differences (full state)
+        diffs = np.diff(state_series, axis=0)
+        norms = np.linalg.norm(diffs, axis=1)
+
+        # Step 2: identify “good” frames where the vector jump is below threshold
+        mask = norms <= jump_thresh
+        good_idx = np.where(mask)[0] + 1  # diff[i] = state[i+1]-state[i]
+        good_idx = np.insert(good_idx, 0, 0)  # always include first frame
+
+        state_good = state_series[good_idx]
+        t_good = t[good_idx]
+        n_good = len(t_good)
+
+        # Step 3: compute median-of-slopes (Theil-Sen) per dimension using only good frames
+        vel = []
+        for dim in range(state_series.shape[1]):
+            y = state_good[:, dim]
+            slopes = []
+            for i in range(n_good - 1):
+                for j in range(i + 1, n_good):
+                    if t_good[j] != t_good[i]:
+                        slopes.append((y[j] - y[i]) / (t_good[j] - t_good[i]))
+            if len(slopes) == 0:
+                vel.append(0.0)
+            else:
+                vel.append(np.median(slopes))
+
+        return np.array(vel)
+    
+    ### Theil-Sen regression with jump rejection (adaptive threshold for different objects)
+    def vel_regression2(self, state_history, min_frames, k=0.01):
+        """
+        Robust velocity using Theil-Sen regression, rejecting full-state outliers,
+        with adaptive jump threshold based on object size.
+
+        Args:
+            state_history: list of previous states [x, y, w, h]
+            min_frames: minimum number of frames to compute velocity
+            k: scaling factor for adaptive threshold (fraction of object size)
+
+        Returns:
+            np.array of velocities
+        """
+        if len(state_history) < min_frames:
+            return np.zeros_like(state_history[0])
+
+        state_series = np.array(state_history)
+        n = len(state_series)
+        t = np.arange(n)
+
+        # Step 0: compute adaptive jump threshold based on last observed object size
+        w, h = state_series[-1, 2], state_series[-1, 3]
+        jump_thresh = k * np.sqrt(w**2 + h**2)
+
+        # Step 1: compute frame-to-frame vector differences (full state)
+        diffs = np.diff(state_series, axis=0)
+        norms = np.linalg.norm(diffs, axis=1)
+
+        # Step 2: identify “good” frames where the vector jump is below threshold
+        mask = norms <= jump_thresh
+        good_idx = np.where(mask)[0] + 1  # diff[i] = state[i+1]-state[i]
+        good_idx = np.insert(good_idx, 0, 0)  # always include first frame
+
+        state_good = state_series[good_idx]
+        t_good = t[good_idx]
+        n_good = len(t_good)
+
+        # Step 3: compute median-of-slopes (Theil-Sen) per dimension using only good frames
+        vel = []
+        for dim in range(state_series.shape[1]):
+            y = state_good[:, dim]
+            slopes = []
+            for i in range(n_good - 1):
+                for j in range(i + 1, n_good):
+                    if t_good[j] != t_good[i]:
+                        slopes.append((y[j] - y[i]) / (t_good[j] - t_good[i]))
+            if len(slopes) == 0:
+                vel.append(0.0)
+            else:
+                vel.append(np.median(slopes))
+
+        return np.array(vel)
+
     ######################################################################################################################################################
     ################################################################# GenTrack Simple ####################################################################
 
-    def GenTrack_Simple(self, current_frame, detections, confidences, classes, targets, track_ids, track_classes, velocities, tracks_lost_count, track_penalties, next_id, particles, track_histories, history_buffer):
+    def GenTrack_Simple(self, current_frame, detections, confidences, classes, targets, track_ids, track_classes, velocities, tracks_lost_count, tracks_age, track_penalties, next_id, particles, track_histories, history_buffer):
         """
         Process a single frame.
         'detections': current detections
@@ -885,6 +990,7 @@ class GenTrack:
         'targets': states of targets in the previous frame
         'track_ids': IDs of targets in the previous frame
         'tracks_lost_count': count the number of consecutive losts of tracks until current frame 
+        'tracks_age': ages of current tracks
         'velocities': velocities of targets
         'track_penalties': penalties of targets based on their lost history 
         'next_id': the next number to assign to current detections without matches to previous tracks, as new tracks (new IDs)
@@ -912,19 +1018,13 @@ class GenTrack:
                 continue
 
             matched_target_ID = track_ids[i]
-            #print("matched track ID:",matched_target_ID)
             ######################################################
             targets[i] = detections[j]
             ######################################################
-            ### Almost same as targets[i] = detections[j], maybe the center is fluctuated itself
-            #prev_state = targets[i]
-            #targets[i][:2] = detections[j][:2]
-            #targets[i][2] = (prev_state[2] + detections[j][2]) / 2
-            #targets[i][3] = (prev_state[3] + detections[j][3]) / 2
-            ######################################################
             track_classes[i] = classes[j]
             if matched_target_ID in tracks_lost_count:
-                tracks_lost_count[matched_target_ID] = 0 
+                tracks_lost_count[matched_target_ID] = 0.0
+                tracks_age[matched_target_ID] = 0.0 
                 track_penalties[matched_target_ID] = 0.0
 
 
@@ -946,7 +1046,6 @@ class GenTrack:
             unmatched_target_ID = track_ids[unmatched_set]
 
 
-
             ##################################################
             ########### OBTAINED TREND-SEED VELOCITY #########
             trend_vel = velocities[unmatched_set][:2]
@@ -955,17 +1054,6 @@ class GenTrack:
             min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
             if np.linalg.norm(trend_vel) > min_vel:
 
-                #######################################################################################
-                ########## TESTING ADAPTIE GAIN FOR STATE UPDATES, USING tracks_lost_count of WARN TRACKS
-                #warn_gain = max(0.0, 1.0 - tracks_lost_count[unmatched_target_ID] / ID_TIMEOUT)
-                #warn_gain = min(1.0, tracks_lost_count[unmatched_target_ID] / ID_TIMEOUT)
-                #warn_gain = max(warn_gain, 0.5)
-                #disp = warn_gain * trend_vel
-                #max_vel = min_vel * 50.0
-                #if np.linalg.norm(disp) > max_vel:
-                #    disp = disp / np.linalg.norm(disp) * max_vel
-
-                #targets[unmatched_set][:2] += disp
                 #######################################################################################
                 targets[unmatched_set][:2] += trend_vel
                 #targets[unmatched_set] += velocities[unmatched_set]
@@ -986,20 +1074,22 @@ class GenTrack:
             _top_cond = (targets[unmatched_set][1] + targets[unmatched_set][3]/2) / h_f
             _bottom_cond = (targets[unmatched_set][1] - targets[unmatched_set][3]/2) / h_f
 
+            tracks_lost_count[unmatched_target_ID] += 1.0
             if _left_cond < 0.05 or _right_cond > 0.95 or _top_cond < 0.05 or _bottom_cond > 0.95 or np.linalg.norm(np.array(targets[unmatched_set]) - np.array(previous_targets[unmatched_set])) < 1e-3:
-                tracks_lost_count[unmatched_target_ID] += 3 
+                tracks_age[unmatched_target_ID] += 3.0 
                 track_penalties[unmatched_target_ID] += MAX_PENALTY * 3.0 / ID_TIMEOUT
             else:
-                tracks_lost_count[unmatched_target_ID] += 1
+                tracks_age[unmatched_target_ID] += 1.0
                 track_penalties[unmatched_target_ID] += MAX_PENALTY * 1.0 / ID_TIMEOUT
 
         # Increment unmatched track counters and remove expired tracks
-        tracks_lost_count = {tid: count for tid, count in tracks_lost_count.items() if count <= ID_TIMEOUT}
-        track_penalties = {tid: penalty for tid, penalty in track_penalties.items() if tid in tracks_lost_count}
-        track_histories = {tid: hist_state for tid, hist_state in track_histories.items() if tid in tracks_lost_count}
+        tracks_age = {tid: age for tid, age in tracks_age.items() if age <= ID_TIMEOUT}
+        tracks_lost_count = {tid: count for tid, count in tracks_lost_count.items() if tid in tracks_age}
+        track_penalties = {tid: penalty for tid, penalty in track_penalties.items() if tid in tracks_age}
+        track_histories = {tid: hist_state for tid, hist_state in track_histories.items() if tid in tracks_age}
 
         # Filter out expired tracks from `track_ids` and `targets`
-        valid_indices = [i for i, tid in enumerate(track_ids) if tid in tracks_lost_count]
+        valid_indices = [i for i, tid in enumerate(track_ids) if tid in tracks_age]
         track_ids = track_ids[valid_indices]
         targets = targets[valid_indices]
         track_classes = track_classes[valid_indices]
@@ -1015,7 +1105,8 @@ class GenTrack:
                 targets = np.vstack([targets, new_target])
                 track_classes = np.append(track_classes, classes[detection_idx])
                 previous_targets = np.vstack([previous_targets, new_target])
-                tracks_lost_count[next_id] = 0
+                tracks_lost_count[next_id] = 0.0
+                tracks_age[next_id] = 0.0
                 track_penalties[next_id] = 0.0
                 track_ids = np.append(track_ids, next_id)
                 track_histories[next_id] = [new_target.copy()]
@@ -1058,11 +1149,11 @@ class GenTrack:
         #print("track ids", track_ids)
         #print("=============================")
         
-        return targets, track_ids, track_classes, tracks_lost_count, track_penalties, next_id, updated_velocities, particles, track_histories
+        return targets, track_ids, track_classes, tracks_lost_count, tracks_age, track_penalties, next_id, updated_velocities, particles, track_histories
 
     ################################################################ GenTrack Strengthen #################################################################
 
-    def GenTrack_Strengthen(self, current_frame, detections, confidences, classes,  previous_frame, targets, track_ids, track_classes, velocities, tracks_lost_count, track_penalties, next_id, particles, track_histories, history_buffer):
+    def GenTrack_Strengthen(self, current_frame, detections, confidences, classes,  previous_frame, targets, track_ids, track_classes, velocities, tracks_lost_count, tracks_age, track_penalties, next_id, particles, track_histories, history_buffer):
         """
         Process a single frame.
         'current_frame' and 'previous_frame': image frames at the preceding and current time steps, respectively
@@ -1073,6 +1164,7 @@ class GenTrack:
         'velocities': velocities of targets
         'track_ids': IDs of targets in the previous frame
         'tracks_lost_count': count the number of consecutive losts of tracks until current frame
+        'tracks_age': ages of current tracks
         'track_penalties': penalties of targets based on their lost history  
         'next_id': the next number to assign to current detections without matches to previous tracks, as new tracks (new IDs)
         'track_classes': types of target objects, if you do not care about object type => then, ignore this
@@ -1100,24 +1192,18 @@ class GenTrack:
                 continue
 
             matched_target_ID = track_ids[i]
-            #print("matched track ID:",matched_target_ID)
 
-            if matched_target_ID == 28:
-                print("History similarity of the best fitness particle of matched ID %d: %f"%(matched_target_ID, best_particles4targets[i]['his_sim']))
+            #if matched_target_ID == 16:
+            #    print("History similarity of the best fitness particle of matched ID %d: %f"%(matched_target_ID, best_particles4targets[i]['his_sim']))
 
             ######################################################
             targets[i] = detections[j]
             ######################################################
-            ### Almost same as targets[i] = detections[j], maybe the center is fluctuated itself
-            #prev_state = targets[i]
-            #targets[i][:2] = detections[j][:2]
-            #targets[i][2] = (prev_state[2] + detections[j][2]) / 2
-            #targets[i][3] = (prev_state[3] + detections[j][3]) / 2
-            ######################################################
 
             track_classes[i] = classes[j]
             if matched_target_ID in tracks_lost_count:
-                tracks_lost_count[matched_target_ID] = 0
+                tracks_lost_count[matched_target_ID] = 0.0
+                tracks_age[matched_target_ID] = 0.0
                 track_penalties[matched_target_ID] = 0.0 
 
 
@@ -1141,8 +1227,8 @@ class GenTrack:
             global_best = best_particles4targets[unmatched_set]['position']
             targets[unmatched_set] = np.array(global_best[:4], dtype=int)
 
-            if unmatched_target_ID == 28:
-                print("History similarity of the best fitness particle of unmatched ID %d: %f"%(unmatched_target_ID, best_particles4targets[unmatched_set]['his_sim']))
+            #if unmatched_target_ID == 16:
+            #    print("History similarity of the best fitness particle of unmatched ID %d: %f"%(unmatched_target_ID, best_particles4targets[unmatched_set]['his_sim']))
 
             ##################################################
             ########### OBTAINED TREND-SEED VELOCITY #########
@@ -1151,12 +1237,12 @@ class GenTrack:
             ## UPDATE STATE OF WARN TRACKS BY TREND_SEED VEL #
             min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
             if np.linalg.norm(trend_vel) > min_vel:
-
                 #######################################################################################
                 targets[unmatched_set][:2] += trend_vel
                 #######################################################################################
 
             ###### UPDATE TRACK HISTORY FOR WARN TRACKS ######
+            
             track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
             if len(track_histories[unmatched_target_ID]) > history_buffer:
                 track_histories[unmatched_target_ID].pop(0)
@@ -1164,7 +1250,7 @@ class GenTrack:
 
             _dynamic_penalty = 0.0
             if np.linalg.norm(np.array(targets[unmatched_set]) - np.array(previous_targets[unmatched_set])) < 1e-3:
-                _dynamic_penalty = 0.1
+                _dynamic_penalty = 1.0 - TRACK_RECOVERY
 
             # Application-oriented: An entracnce penalty is added when the object is located at the entrance area. You can set custom entrance areas here.
             # Conditions around the borders are just applicable for applications where objects enter and leave the observation area from the borders of images
@@ -1194,33 +1280,49 @@ class GenTrack:
             #print("Unmatched ID", track_ids[unmatched_set])
             #print("Global best:", global_best, best_particles4targets[unmatched_set]['pre_match'])
 
-            if _entrance_penalty > 0.0:
-                tracks_lost_count[unmatched_target_ID] += 3*int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty))
-                #print("increase",int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty)))
-            else:
-                tracks_lost_count[unmatched_target_ID] += int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _dynamic_penalty))
-                #print("increase",int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _dynamic_penalty)))
 
 
-            fitness_cost = MAX_PENALTY * (1.0 - best_particles4targets[unmatched_set]['fitness'])
-            current_penalty = (MAX_PENALTY + fitness_cost) * 1.0/ID_TIMEOUT
-            track_penalties[unmatched_target_ID] += current_penalty * np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _dynamic_penalty)
+
+
+
+
+            tracks_lost_count[unmatched_target_ID] += 1.0
+            decay_sigma = ID_TIMEOUT / 3.0
+            decay_acceleration = 1.0 - np.exp(-(tracks_lost_count[unmatched_target_ID]**2)/(2.0 * decay_sigma**2))
+            lost_cost = 1.0 - best_particles4targets[unmatched_set]['his_sim'] + _entrance_penalty  #+  _dynamic_penalty # - best_particles4targets[unmatched_set]['pre_match'] 
+            tracks_age[unmatched_target_ID] += decay_acceleration * lost_cost * ID_TIMEOUT
+
+            track_penalties[unmatched_target_ID] += decay_acceleration * lost_cost
+
+            #if unmatched_target_ID == 16:
+            #    print("Track lost count of 16:", decay_sigma, decay_acceleration, lost_cost, tracks_lost_count[unmatched_target_ID], tracks_age[unmatched_target_ID])
+
             #print("Value", best_particles4targets[unmatched_set]['pre_match'])
-            if tracks_lost_count[unmatched_target_ID] < 0:
-                tracks_lost_count[unmatched_target_ID] = 0
+            ################################################################### Still need these ????
+            if tracks_lost_count[unmatched_target_ID] < 0.0:
+                tracks_lost_count[unmatched_target_ID] = 0.0
+                tracks_age[unmatched_target_ID] = 0.0
 
             if track_penalties[unmatched_target_ID] > MAX_PENALTY:
                 track_penalties[unmatched_target_ID] = MAX_PENALTY
             elif track_penalties[unmatched_target_ID] < 0.0:
                 track_penalties[unmatched_target_ID] = 0.0
 
+
+
+
+
+
+
+
         # Increment unmatched track counters and remove expired tracks
-        tracks_lost_count = {tid: count for tid, count in tracks_lost_count.items() if count <= ID_TIMEOUT}
-        track_penalties = {tid: penalty for tid, penalty in track_penalties.items() if tid in tracks_lost_count}
-        track_histories = {tid: hist_state for tid, hist_state in track_histories.items() if tid in tracks_lost_count}
+        tracks_age = {tid: age for tid, age in tracks_age.items() if age <= ID_TIMEOUT}
+        tracks_lost_count = {tid: count for tid, count in tracks_lost_count.items() if tid in tracks_age}
+        track_penalties = {tid: penalty for tid, penalty in track_penalties.items() if tid in tracks_age}
+        track_histories = {tid: hist_state for tid, hist_state in track_histories.items() if tid in tracks_age}
 
         # Filter out expired tracks from `track_ids` and `targets`
-        valid_indices = [i for i, tid in enumerate(track_ids) if tid in tracks_lost_count]
+        valid_indices = [i for i, tid in enumerate(track_ids) if tid in tracks_age]
         track_ids = track_ids[valid_indices]
         targets = targets[valid_indices]
         track_classes = track_classes[valid_indices]
@@ -1236,7 +1338,8 @@ class GenTrack:
                 targets = np.vstack([targets, new_target])
                 track_classes = np.append(track_classes, classes[detection_idx])
                 previous_targets = np.vstack([previous_targets, new_target])
-                tracks_lost_count[next_id] = 0
+                tracks_lost_count[next_id] = 0.0
+                tracks_age[next_id] = 0.0
                 track_penalties[next_id] = 0.0
                 track_ids = np.append(track_ids, next_id)
                 track_histories[next_id] = [new_target.copy()]
@@ -1279,11 +1382,11 @@ class GenTrack:
         #print("track ids", track_ids)
         #print("=============================")
         
-        return targets, track_ids, track_classes, tracks_lost_count, track_penalties, next_id, updated_velocities, particles, track_histories
+        return targets, track_ids, track_classes, tracks_lost_count, tracks_age, track_penalties, next_id, updated_velocities, particles, track_histories
 
     ################################################################## GenTrack Super ####################################################################
 
-    def GenTrack_Super(self, current_frame, detections, confidences, classes, previous_frame, targets, track_ids, track_classes, velocities, tracks_lost_count, track_penalties, next_id, particles, track_histories, history_buffer):
+    def GenTrack_Super(self, current_frame, detections, confidences, classes, previous_frame, targets, track_ids, track_classes, velocities, tracks_lost_count, tracks_age, track_penalties, next_id, particles, track_histories, history_buffer):
         """
         Process a single frame.
         'current_frame' and 'previous_frame': image frames at the preceding and current time steps, respectively
@@ -1294,6 +1397,7 @@ class GenTrack:
         'velocities': velocities of targets
         'track_ids': IDs of targets in the previous frame
         'tracks_lost_count': count the number of consecutive losts of tracks until current frame
+        'tracks_age': ages of current tracks
         'track_penalties': penalties of targets based on their lost history  
         'next_id': the next number to assign to current detections without matches to previous tracks, as new tracks (new IDs)
         'track_classes': types of target objects, if you do not care about object type => then, ignore this
@@ -1341,7 +1445,8 @@ class GenTrack:
 
             track_classes[i] = classes[j]
             if matched_target_ID in tracks_lost_count:
-                tracks_lost_count[matched_target_ID] = 0
+                tracks_lost_count[matched_target_ID] = 0.0
+                tracks_age[matched_target_ID] = 0.0
                 track_penalties[matched_target_ID] = 0.0 
 
 
@@ -1377,17 +1482,6 @@ class GenTrack:
             min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
             if np.linalg.norm(trend_vel) > min_vel:
 
-                #######################################################################################
-                ########## TESTING ADAPTIE GAIN FOR STATE UPDATES, USING tracks_lost_count of WARN TRACKS
-                #warn_gain = max(0.0, 1.0 - tracks_lost_count[unmatched_target_ID] / ID_TIMEOUT)
-                #warn_gain = min(1.0, tracks_lost_count[unmatched_target_ID] / ID_TIMEOUT)
-                #warn_gain = max(warn_gain, 0.5)
-                #disp = warn_gain * trend_vel
-                #max_vel = min_vel * 50.0
-                #if np.linalg.norm(disp) > max_vel:
-                #    disp = disp / np.linalg.norm(disp) * max_vel
-
-                #targets[unmatched_set][:2] += disp
                 #######################################################################################
                 targets[unmatched_set][:2] += trend_vel
                 #targets[unmatched_set] += velocities[unmatched_set]
@@ -1509,11 +1603,12 @@ class GenTrack:
             #print("Unmatched ID", track_ids[unmatched_set])
             #print("Global best:", global_best, best_particles4targets[unmatched_set]['pre_match'])
 
+            tracks_lost_count[unmatched_target_ID] += 1.0
             if _entrance_penalty > 0.0:
-                tracks_lost_count[unmatched_target_ID] += 3*int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty))
+                tracks_age[unmatched_target_ID] += 3.0 * int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty))
                 #print("increase",int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty)))
             else:
-                tracks_lost_count[unmatched_target_ID] += int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _dynamic_penalty))
+                tracks_age[unmatched_target_ID] += 1.0 * int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _dynamic_penalty))
                 #print("increase",int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _dynamic_penalty)))
 
 
@@ -1521,8 +1616,9 @@ class GenTrack:
             current_penalty = (MAX_PENALTY + fitness_cost) * 1.0/ID_TIMEOUT
             track_penalties[unmatched_target_ID] += current_penalty * np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _dynamic_penalty)
             #print("Value", best_particles4targets[unmatched_set]['pre_match'])
-            if tracks_lost_count[unmatched_target_ID] < 0:
-                tracks_lost_count[unmatched_target_ID] = 0
+            if tracks_lost_count[unmatched_target_ID] < 0.0:
+                tracks_lost_count[unmatched_target_ID] = 0.0
+                tracks_age[unmatched_target_ID] = 0.0
 
             if track_penalties[unmatched_target_ID] > MAX_PENALTY:
                 track_penalties[unmatched_target_ID] = MAX_PENALTY
@@ -1531,12 +1627,13 @@ class GenTrack:
                 
 
         # Increment unmatched track counters and remove expired tracks
-        tracks_lost_count = {tid: count for tid, count in tracks_lost_count.items() if count <= ID_TIMEOUT}
-        track_penalties = {tid: penalty for tid, penalty in track_penalties.items() if tid in tracks_lost_count}
-        track_histories = {tid: hist_state for tid, hist_state in track_histories.items() if tid in tracks_lost_count}
+        tracks_age = {tid: age for tid, age in tracks_age.items() if age <= ID_TIMEOUT}
+        tracks_lost_count = {tid: count for tid, count in tracks_lost_count.items() if tid in tracks_age}
+        track_penalties = {tid: penalty for tid, penalty in track_penalties.items() if tid in tracks_age}
+        track_histories = {tid: hist_state for tid, hist_state in track_histories.items() if tid in tracks_age}
 
         # Filter out expired tracks from `track_ids` and `targets`
-        valid_indices = [i for i, tid in enumerate(track_ids) if tid in tracks_lost_count]
+        valid_indices = [i for i, tid in enumerate(track_ids) if tid in tracks_age]
         track_ids = track_ids[valid_indices]
         targets = targets[valid_indices]
         track_classes = track_classes[valid_indices]
@@ -1554,7 +1651,8 @@ class GenTrack:
                 #print("Track class", track_classes)
                 track_classes = np.append(track_classes, classes[detection_idx])
                 previous_targets = np.vstack([previous_targets, new_target])
-                tracks_lost_count[next_id] = 0
+                tracks_lost_count[next_id] = 0.0
+                tracks_age[next_id] = 0.0
                 track_penalties[next_id] = 0.0
                 track_ids = np.append(track_ids, next_id)
                 track_histories[next_id] = [new_target.copy()]
@@ -1597,7 +1695,7 @@ class GenTrack:
         #print("track ids", track_ids)
         #print("=============================")
         
-        return targets, track_ids, track_classes, tracks_lost_count, track_penalties, next_id, updated_velocities, particles, track_histories
+        return targets, track_ids, track_classes, tracks_lost_count, tracks_age, track_penalties, next_id, updated_velocities, particles, track_histories
 
     ################################################################## GenTrack Update ###################################################################
     def updates(self, current_frame, detections, confidences, classes):
@@ -1628,7 +1726,8 @@ class GenTrack:
             #print("Next ID:",self.next_id)
 
             # All unmatched tracks are remained in "self.targets" and "self.track_ids" for matching, until they are removed
-            self.tracks_lost_count = {tid: 0 for tid in self.track_ids} 
+            self.tracks_lost_count = {tid: 0.0 for tid in self.track_ids}
+            self.tracks_age = {tid: 0.0 for tid in self.track_ids} 
             self.track_penalties = {tid: 0.0 for tid in self.track_ids}
             self.track_histories = {tid: [state.copy()] for tid, state in zip(self.track_ids, self.targets)}  
             # Compute velocity based on previous states (state[k] - state[k-1]), use for k+1
@@ -1640,12 +1739,12 @@ class GenTrack:
             #print(self.particles)
         else:
             if self.level == 'Simple':
-                self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.track_penalties, self.next_id, self.velocities, self.particles, self.track_histories = self.GenTrack_Simple(current_frame, detections, confidences, classes, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.track_penalties, self.next_id, self.particles, self.track_histories, HIST_BUFFER)
+                self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.tracks_age, self.track_penalties, self.next_id, self.velocities, self.particles, self.track_histories = self.GenTrack_Simple(current_frame, detections, confidences, classes, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.tracks_age, self.track_penalties, self.next_id, self.particles, self.track_histories, HIST_BUFFER)
             elif self.level == 'Strengthen':
-                self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.track_penalties, self.next_id, self.velocities, self.particles, self.track_histories = self.GenTrack_Strengthen(current_frame, detections, confidences, classes, self.previous_frame, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.track_penalties, self.next_id, self.particles, self.track_histories, HIST_BUFFER)
+                self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.tracks_age, self.track_penalties, self.next_id, self.velocities, self.particles, self.track_histories = self.GenTrack_Strengthen(current_frame, detections, confidences, classes, self.previous_frame, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.tracks_age, self.track_penalties, self.next_id, self.particles, self.track_histories, HIST_BUFFER)
                 self.previous_frame = current_frame
             elif self.level == 'Super':
-                self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.track_penalties, self.next_id, self.velocities, self.particles, self.track_histories = self.GenTrack_Super(current_frame, detections, confidences, classes, self.previous_frame, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.track_penalties, self.next_id, self.particles, self.track_histories, HIST_BUFFER)
+                self.targets, self.track_ids, self.track_classes, self.tracks_lost_count, self.tracks_age, self.track_penalties, self.next_id, self.velocities, self.particles, self.track_histories = self.GenTrack_Super(current_frame, detections, confidences, classes, self.previous_frame, self.targets, self.track_ids, self.track_classes, self.velocities, self.tracks_lost_count, self.tracks_age, self.track_penalties, self.next_id, self.particles, self.track_histories, HIST_BUFFER)
                 self.previous_frame = current_frame
             else:
                 print("Please check again the name of tracker ... ")
