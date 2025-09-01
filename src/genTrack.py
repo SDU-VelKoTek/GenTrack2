@@ -56,7 +56,7 @@ class GenTrack:
         nbins = 9   
         self.hog = cv2.HOGDescriptor(winSize, blockSize, blockStride, cellSize, nbins) 
 
-        #self.velPlot = VelocityOnlinePlot(target_id=28, M = 200, integratedVel=True)
+        #self.velPlot = VelocityOnlinePlot(target_id=14, M = 200, integratedVel=True)
 
     ######################################################################################################################################################
     ##################################################### GenTrack: Common Operators and Functions  ######################################################
@@ -702,15 +702,15 @@ class GenTrack:
 
         _wh_ratio = detection_box[2] / detection_box[3]
         if _wh_ratio < 1.0:
-            max_dist = 1.2 * (np.sqrt(detection[2] * detection[2] + _wh_ratio * _wh_ratio * detection[3] * detection[3]))
+            max_dist = 1.5 * (np.sqrt(detection[2] * detection[2] + _wh_ratio * _wh_ratio * detection[3] * detection[3]))
         else:
-            max_dist = 1.2 * (np.sqrt(detection[2] * detection[2] + (detection[3]/ _wh_ratio) * (detection[3]/ _wh_ratio)))
+            max_dist = 1.5 * (np.sqrt(detection[2] * detection[2] + (detection[3]/ _wh_ratio) * (detection[3]/ _wh_ratio)))
 
         if detection_box[0] + detection_box[2] / 2 > 0.995 * frame_width or detection_box[0] + detection_box[2] / 2 < 0.005 * frame_width or detection_box[1] + detection_box[3] / 2 > 0.995 * frame_height or detection_box[1] + detection_box[3] / 2 < 0.005 * frame_height:
             max_dist = 0.65 * (np.sqrt(detection[2] * detection[2] + detection[3] * detection[3]))
 
         if np.linalg.norm(particle_box[2:]) / np.linalg.norm(detection_box[2:]) > 1.5 or np.linalg.norm(detection_box[2:]) / np.linalg.norm(particle_box[2:]) > 1.5:   
-            max_dist /= 2.0
+            max_dist /= 1.5
         
         if cost_function == 'IoU':
             iou = self.compute_iou(particle_box, detection_box)
@@ -854,20 +854,23 @@ class GenTrack:
         return matched_particle_set_indices, matched_detection_indices
 
     ### Velocity regression for a single target (Linear regression)
-    def vel_regression(self, state_history, min_frames):
+    def vel_regression1(self, state_history, track_lost_count, min_frames):
         """
         'state_history': previous states of a target
         'min_frames': the velocity regression is only used if the number of previous frames more than 'min_frames'
         """
-        if len(state_history) < min_frames:                 
-            return np.zeros_like(state_history[0])
+        if len(state_history) < min_frames:
+            if len(state_history) > min_frames / 2 and  track_lost_count < min_frames / 2:    
+                # This condition is optional, mainly for moving objects occluded after some first frames
+                # This condition has no contribution to the tested scenario
+                pass         
+            else:   
+                return np.zeros_like(state_history[0])
         
         vel = []
         state_series = np.array(state_history)
         t = np.arange(len(state_series))
         for dim in range(state_series.shape[1]):
-            #coeffs = np.polyfit(t, state_series[:, dim], deg=2)
-            #vel.append(coeffs[0])
             y = state_series[:, dim]
             slope = np.cov(t, y, bias=True)[0,1] / np.var(t)
             vel.append(slope)
@@ -875,108 +878,92 @@ class GenTrack:
         return np.array(vel)
 
 
-    ### Theil-Sen regression with jump rejection (fixed threshold for all objects)
-    def vel_regression2(self, state_history, min_frames, jump_thresh=0.8):
+    def vel_regression(self, state_history, track_lost_count, min_frames, k=0.3): 
         """
-        Robust velocity using Theil-Sen regression, rejecting full-state outliers.
-
-        Args:
-            state_history: list of previous states [x, y, w, h]
-            min_frames: minimum number of frames to compute velocity
-            jump_thresh: L2 norm threshold to consider a frame as a jump/outlier
-
-        Returns:
-            np.array of velocities
+        state_history: list of previous states [x, y, w, h]
+        min_frames: number of frames used for both
+                    - minimum frames required, and
+                    - max lookahead window for slopes
+        k: scaling factor for adaptive threshold (fraction of object size), range belongs to [0.1 - 0.5] (quite similar performance for different values)
         """
-        if len(state_history) < min_frames:
-            return np.zeros_like(state_history[0])
-
-        state_series = np.array(state_history)
-        n = len(state_series)
-        t = np.arange(n)
-
-        # Step 1: compute frame-to-frame vector differences (full state)
-        diffs = np.diff(state_series, axis=0)
-        norms = np.linalg.norm(diffs, axis=1)
-
-        # Step 2: identify “good” frames where the vector jump is below threshold
-        mask = norms <= jump_thresh
-        good_idx = np.where(mask)[0] + 1  # diff[i] = state[i+1]-state[i]
-        good_idx = np.insert(good_idx, 0, 0)  # always include first frame
-
-        state_good = state_series[good_idx]
-        t_good = t[good_idx]
-        n_good = len(t_good)
-
-        # Step 3: compute median-of-slopes (Theil-Sen) per dimension using only good frames
-        vel = []
-        for dim in range(state_series.shape[1]):
-            y = state_good[:, dim]
-            slopes = []
-            for i in range(n_good - 1):
-                for j in range(i + 1, n_good):
-                    if t_good[j] != t_good[i]:
-                        slopes.append((y[j] - y[i]) / (t_good[j] - t_good[i]))
-            if len(slopes) == 0:
-                vel.append(0.0)
+        state_series = np.array(state_history, dtype=float)
+        if len(state_series) < min_frames:
+            if len(state_series) > min_frames / 2 and track_lost_count < min_frames / 2:
+                # This condition is optional, mainly for moving objects occluded after some first frames
+                # This condition has no contribution to the tested scenario
+                pass
             else:
-                vel.append(np.median(slopes))
+                return np.zeros(state_series.shape[1], dtype=float)
 
-        return np.array(vel)
-    
-    ### Theil-Sen regression with jump rejection (adaptive threshold for different objects)
-    def vel_regression2(self, state_history, min_frames, k=0.01):
-        """
-        Robust velocity using Theil-Sen regression, rejecting full-state outliers,
-        with adaptive jump threshold based on object size.
-
-        Args:
-            state_history: list of previous states [x, y, w, h]
-            min_frames: minimum number of frames to compute velocity
-            k: scaling factor for adaptive threshold (fraction of object size)
-
-        Returns:
-            np.array of velocities
-        """
-        if len(state_history) < min_frames:
-            return np.zeros_like(state_history[0])
-
-        state_series = np.array(state_history)
         n = len(state_series)
         t = np.arange(n)
 
-        # Step 0: compute adaptive jump threshold based on last observed object size
+        # Adaptive velocity threshold based on last object size
         w, h = state_series[-1, 2], state_series[-1, 3]
         jump_thresh = k * np.sqrt(w**2 + h**2)
 
-        # Step 1: compute frame-to-frame vector differences (full state)
-        diffs = np.diff(state_series, axis=0)
-        norms = np.linalg.norm(diffs, axis=1)
-
-        # Step 2: identify “good” frames where the vector jump is below threshold
-        mask = norms <= jump_thresh
-        good_idx = np.where(mask)[0] + 1  # diff[i] = state[i+1]-state[i]
-        good_idx = np.insert(good_idx, 0, 0)  # always include first frame
-
-        state_good = state_series[good_idx]
-        t_good = t[good_idx]
-        n_good = len(t_good)
-
-        # Step 3: compute median-of-slopes (Theil-Sen) per dimension using only good frames
         vel = []
         for dim in range(state_series.shape[1]):
-            y = state_good[:, dim]
+            y = state_series[:, dim]
             slopes = []
-            for i in range(n_good - 1):
-                for j in range(i + 1, n_good):
-                    if t_good[j] != t_good[i]:
-                        slopes.append((y[j] - y[i]) / (t_good[j] - t_good[i]))
-            if len(slopes) == 0:
-                vel.append(0.0)
-            else:
-                vel.append(np.median(slopes))
 
-        return np.array(vel)
+            for i in range(n - 1):
+                # Local window for slope calculations
+                max_j = min(i + int(0.8 * min_frames), n)  
+                for j in range(i + 1, max_j):
+                    dt = t[j] - t[i]
+                    if dt > 0:
+                        s = (y[j] - y[i]) / dt
+                        # Reject large slopes
+                        if abs(s) <= jump_thresh:
+                            slopes.append(s)
+
+            vel.append(np.median(slopes) if slopes else 0.0)
+
+        return np.array(vel, dtype=float)
+
+
+    def state_bounded(self, state, w_f, h_f):
+        bounded_max = False
+        u, v, w, h = state[:4]
+        x_left = u - w/2
+        y_top = v - h/2
+
+        if x_left < 0:
+            w = w + x_left
+            x_left = 0
+        elif x_left > w_f:
+            w = w - (x_left - w_f)
+            x_left = w_f
+        
+        if y_top < 0:
+            h = h + y_top
+            y_top = 0
+        elif y_top > h_f:
+            h = h - (y_top - h_f)
+            y_top = h_f
+        
+        x_right = x_left + w
+        y_bottom = y_top + h
+
+        if x_right > w_f:
+            w = w - (x_right - w_f)
+            x_right = w_f
+            bounded_max = True
+        
+        if y_bottom > h_f:
+            h = h - (y_bottom-h_f)
+            y_bottom = h_f
+            bounded_max = True
+
+        w_final = x_right - x_left
+        h_final = y_bottom - y_top
+        u_final = (x_right + x_left) / 2
+        v_final = (y_bottom + y_top) / 2
+
+        final_state = [u_final, v_final, w_final, h_final]
+
+        return final_state, bounded_max 
 
     ######################################################################################################################################################
     ################################################################# GenTrack Simple ####################################################################
@@ -1019,7 +1006,12 @@ class GenTrack:
 
             matched_target_ID = track_ids[i]
             ######################################################
-            targets[i] = detections[j]
+            max_vel = 0.3 * np.sqrt(targets[i][2]**2 + targets[i][3]**2)
+            if np.linalg.norm(np.array(previous_targets[i]) - np.array(detections[j])) > max_vel:
+                targets[i] = (previous_targets[i] + detections[j]) / 2
+            else:
+                targets[i] = detections[j]
+            #targets[i] = detections[j]
             ######################################################
             track_classes[i] = classes[j]
             if matched_target_ID in tracks_lost_count:
@@ -1052,17 +1044,20 @@ class GenTrack:
             
             ## UPDATE STATE OF WARN TRACKS BY TREND_SEED VEL #
             min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
+            bounded_max = False
             if np.linalg.norm(trend_vel) > min_vel:
 
                 #######################################################################################
                 targets[unmatched_set][:2] += trend_vel
                 #targets[unmatched_set] += velocities[unmatched_set]
+                targets[unmatched_set], bounded_max = self.state_bounded(targets[unmatched_set], w_f, h_f)
                 #######################################################################################
 
             ###### UPDATE TRACK HISTORY FOR WARN TRACKS ######
-            track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
-            if len(track_histories[unmatched_target_ID]) > history_buffer:
-                track_histories[unmatched_target_ID].pop(0)
+            if not bounded_max:
+                track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
+                if len(track_histories[unmatched_target_ID]) > history_buffer:
+                    track_histories[unmatched_target_ID].pop(0)
             ##################################################
 
 
@@ -1127,7 +1122,8 @@ class GenTrack:
         updated_velocities = np.zeros_like(targets, dtype=float)
         for i, tid in enumerate(track_ids):
             state_history = track_histories[tid]
-            trend_vel = self.vel_regression(state_history, history_buffer/3.0)
+            lost_count = tracks_lost_count[tid]
+            trend_vel = self.vel_regression(state_history, lost_count, history_buffer/3.0)
 
             #if len(state_history) >=2:
             #    vel_series = [state_history[k] - state_history[k-1] for k in range(1, len(state_history))]
@@ -1176,7 +1172,6 @@ class GenTrack:
         h_f, w_f = current_frame.shape[:2]
         # Save previous targets for computing velocity for next frame, based on previous states
         previous_targets = np.copy(targets)
-
         # Full set of particles (particle: [u, v, w, h, du, dv, dw, dh])
         initial_particles = self.particle_generation(targets, velocities, particles, SAMPLING_TYPE)
         # particles[i] is a set of N_PARTICLES samples of target track_ids[i]
@@ -1197,7 +1192,12 @@ class GenTrack:
             #    print("History similarity of the best fitness particle of matched ID %d: %f"%(matched_target_ID, best_particles4targets[i]['his_sim']))
 
             ######################################################
-            targets[i] = detections[j]
+            max_vel = 0.3 * np.sqrt(targets[i][2]**2 + targets[i][3]**2)
+            if np.linalg.norm(np.array(previous_targets[i]) - np.array(detections[j])) > max_vel:
+                targets[i] = (previous_targets[i] + detections[j]) / 2
+            else:
+                targets[i] = detections[j]
+            #targets[i] = detections[j]
             ######################################################
 
             track_classes[i] = classes[j]
@@ -1236,16 +1236,18 @@ class GenTrack:
             
             ## UPDATE STATE OF WARN TRACKS BY TREND_SEED VEL #
             min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
+            bounded_max = False
             if np.linalg.norm(trend_vel) > min_vel:
                 #######################################################################################
                 targets[unmatched_set][:2] += trend_vel
+                targets[unmatched_set], bounded_max = self.state_bounded(targets[unmatched_set], w_f, h_f)
                 #######################################################################################
 
             ###### UPDATE TRACK HISTORY FOR WARN TRACKS ######
-            
-            track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
-            if len(track_histories[unmatched_target_ID]) > history_buffer:
-                track_histories[unmatched_target_ID].pop(0)
+            if not bounded_max:
+                track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
+                if len(track_histories[unmatched_target_ID]) > history_buffer:
+                    track_histories[unmatched_target_ID].pop(0)
             ##################################################
 
             _dynamic_penalty = 0.0
@@ -1359,7 +1361,8 @@ class GenTrack:
         updated_velocities = np.zeros_like(targets, dtype=float)
         for i, tid in enumerate(track_ids):
             state_history = track_histories[tid]
-            trend_vel = self.vel_regression(state_history, history_buffer/3.0)
+            lost_count = tracks_lost_count[tid]
+            trend_vel = self.vel_regression(state_history, lost_count, history_buffer/3.0)
 
             #if len(state_history) >=2:
             #    vel_series = [state_history[k] - state_history[k-1] for k in range(1, len(state_history))]
@@ -1432,13 +1435,12 @@ class GenTrack:
 
 
             ######################################################
-            targets[i] = detections[j]
-            ######################################################
-            ### Almost same as targets[i] = detections[j], maybe the center is fluctuated itself
-            #prev_state = targets[i]
-            #targets[i][:2] = detections[j][:2]
-            #targets[i][2] = (prev_state[2] + detections[j][2]) / 2
-            #targets[i][3] = (prev_state[3] + detections[j][3]) / 2
+            max_vel = 0.3 * np.sqrt(targets[i][2]**2 + targets[i][3]**2)
+            if np.linalg.norm(np.array(previous_targets[i]) - np.array(detections[j])) > max_vel:
+                targets[i] = (previous_targets[i] + detections[j]) / 2
+            else:
+                targets[i] = detections[j]
+            #targets[i] = detections[j]
             ######################################################
 
 
@@ -1469,68 +1471,19 @@ class GenTrack:
             global_best = best_particles4targets[unmatched_set]['position']
             targets[unmatched_set] = np.array(global_best[:4], dtype=int)
 
-            if track_ids[unmatched_set] == 28:
-                print("History similarity of the best fitness particle of ID %d: %f"%(track_ids[unmatched_set], best_particles4targets[unmatched_set]['his_sim']))
+            #if track_ids[unmatched_set] == 28:
+            #    print("History similarity of the best fitness particle of ID %d: %f"%(track_ids[unmatched_set], best_particles4targets[unmatched_set]['his_sim']))
 
 
 
-            ##################################################
-            ########### OBTAINED TREND-SEED VELOCITY #########
-            trend_vel = velocities[unmatched_set][:2]
-            
-            ## UPDATE STATE OF WARN TRACKS BY TREND_SEED VEL #
-            min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
-            if np.linalg.norm(trend_vel) > min_vel:
-
-                #######################################################################################
-                targets[unmatched_set][:2] += trend_vel
-                #targets[unmatched_set] += velocities[unmatched_set]
-                #######################################################################################
-
-            ###### UPDATE TRACK HISTORY FOR WARN TRACKS ######
-            track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
-            if len(track_histories[unmatched_target_ID]) > history_buffer:
-                track_histories[unmatched_target_ID].pop(0)
-            ##################################################
 
 
-
-            _dynamic_penalty = 0.0
-            if np.linalg.norm(np.array(targets[unmatched_set]) - np.array(previous_targets[unmatched_set])) < 1e-3:
-                _dynamic_penalty = 0.1
-
-
-            # Application-oriented: An entracnce penalty is added when the object is located at the entrance area. You can set custom entrance areas here.
-            # Conditions around the borders are just applicable for applications where objects enter and leave the observation area from the borders of images
-            _entrance_penalty = 0.0
-            _left_cond = (targets[unmatched_set][0] + targets[unmatched_set][2]/2) / w_f
-            _right_cond = (targets[unmatched_set][0] - targets[unmatched_set][2]/2) / w_f
-            _top_cond = (targets[unmatched_set][1] + targets[unmatched_set][3]/2) / h_f
-            _bottom_cond = (targets[unmatched_set][1] - targets[unmatched_set][3]/2) / h_f
-
-            if _left_cond < 0.05:
-                _entrance_penalty = (1.0 - _left_cond) * 0.1
-                if _right_cond < 0.001:
-                    _entrance_penalty = 2.0 * _entrance_penalty
-            elif _right_cond > 0.95:
-                _entrance_penalty = _right_cond * 0.1
-                if _left_cond > 0.999:
-                    _entrance_penalty = 2.0 * _entrance_penalty
-            elif _top_cond < 0.05:
-                _entrance_penalty = (1.0 - _top_cond) * 0.1
-                if _bottom_cond < 0.001:
-                    _entrance_penalty = 2.0 * _entrance_penalty
-            elif _bottom_cond > 0.95:
-                _entrance_penalty = _bottom_cond * 0.1
-                if _top_cond > 0.999:
-                    _entrance_penalty = 2.0 * _entrance_penalty
-
-
+            bounded_max = False
             # Social contributions to update warn track state
-            if len(neighbors[unmatched_set]) < 1 and _entrance_penalty == 0:
+            if len(neighbors[unmatched_set]) < 1: # and _entrance_penalty == 0:
                 neighbors[unmatched_set] = self.find_neighbors(unmatched_set, targets, search_type = 'extended', range_type = 'square')
 
-            if len(neighbors[unmatched_set]) > 0 and _entrance_penalty == 0:
+            if len(neighbors[unmatched_set]) > 0: # and _entrance_penalty == 0:
                 predicted_neighbors = []
                 vel_neighbors = []
                 neighbor_pre_state = []
@@ -1540,9 +1493,6 @@ class GenTrack:
                 for idx in neighbors[unmatched_set]:
                     if idx in matched_particle_set_indices:
                         neighbor = targets[idx]
-                    #elif idx in unmatched_particle_set_indices:
-                    #    neighbor_global_best = best_particles4targets[idx]['position']
-                    #    neighbor = np.array(neighbor_global_best[:4], dtype=int)
                     else:
                         neighbor = previous_targets[idx]
                     predicted_neighbors.append(neighbor)
@@ -1575,47 +1525,112 @@ class GenTrack:
                 if direction_aligned == 1:
                     mean_neighbor_prev = np.median(neighbor_pre_state, axis=0)
                     move_step = mean_neighbor_state - mean_neighbor_prev
-                    #targets[unmatched_set] += move_step
                     targets[unmatched_set][:2] += move_step[:2]
-                    #targets[unmatched_set][2:] += lamda_social * move_step[2:] * np.linalg.norm(targets[unmatched_set][2:]) / np.linalg.norm(mean_neighbor_prev[2:])
-                elif direction_aligned == -1:
-                    velocity_unit = velocities[unmatched_set][:2] / norm_vel_target
-                    projected_vel = np.dot(delta_pos, velocity_unit) * velocity_unit
-                    targets[unmatched_set][:2] += lamda_social * projected_vel
-                    delta_size = mean_neighbor_state[2:] - targets[unmatched_set][2:]
-                    targets[unmatched_set][2:] += lamda_social * lamda_social * delta_size
+                    #targets[unmatched_set][:2] += mean_neighbor_velocity
+                #elif direction_aligned == -1:
+                #    velocity_unit = velocities[unmatched_set][:2] / norm_vel_target
+                #    projected_vel = np.dot(delta_pos, velocity_unit) * velocity_unit
+                #    targets[unmatched_set][:2] += lamda_social * projected_vel
+                #    delta_size = mean_neighbor_state[2:] - targets[unmatched_set][2:]
+                #    targets[unmatched_set][2:] += lamda_social * lamda_social * delta_size
                 elif direction_aligned == 0:
                     velocity_unit = velocities[unmatched_set][:2] / norm_vel_target
                     projected_vel = np.dot(delta_pos, velocity_unit) * velocity_unit
                     targets[unmatched_set][:2] -= lamda_social * lamda_social * projected_vel
                     delta_size = mean_neighbor_state[2:] - targets[unmatched_set][2:]
                     targets[unmatched_set][2:] -= lamda_social * lamda_social * lamda_social * delta_size
-                elif norm_vel_target > min_vel:
-                    velocity_unit = velocities[unmatched_set][:2] / norm_vel_target
-                    projected_vel = np.dot(delta_pos, velocity_unit) * velocity_unit
-                    targets[unmatched_set][:2] += projected_vel
-                    # Update size (w, h)
-                    delta_size = mean_neighbor_state[2:] - targets[unmatched_set][2:]
-                    targets[unmatched_set][2:] += lamda_social * delta_size
+                #elif norm_vel_target > min_vel:
+                #    velocity_unit = velocities[unmatched_set][:2] / norm_vel_target
+                #    projected_vel = np.dot(delta_pos, velocity_unit) * velocity_unit
+                #    targets[unmatched_set][:2] += projected_vel
+                #    # Update size (w, h)
+                #    delta_size = mean_neighbor_state[2:] - targets[unmatched_set][2:]
+                #    targets[unmatched_set][2:] += lamda_social * delta_size
+
+            else:
+                ##################################################
+                ########### OBTAINED TREND-SEED VELOCITY #########
+                trend_vel = velocities[unmatched_set][:2]
+                
+                ## UPDATE STATE OF WARN TRACKS BY TREND_SEED VEL #
+                min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
+                if np.linalg.norm(trend_vel) > min_vel:
+
+                    #######################################################################################
+                    targets[unmatched_set][:2] += trend_vel
+                    #targets[unmatched_set] += velocities[unmatched_set]
+                    targets[unmatched_set], bounded_max = self.state_bounded(targets[unmatched_set], w_f, h_f)
+                    #######################################################################################
+
+            ###### UPDATE TRACK HISTORY FOR WARN TRACKS ######
+            if not bounded_max:
+                track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
+                if len(track_histories[unmatched_target_ID]) > history_buffer:
+                    track_histories[unmatched_target_ID].pop(0)
+            ##################################################
 
 
+
+
+
+
+
+
+
+
+
+            _dynamic_penalty = 0.0
+            if np.linalg.norm(np.array(targets[unmatched_set]) - np.array(previous_targets[unmatched_set])) < 1e-3:
+                _dynamic_penalty = 1.0 - TRACK_RECOVERY
+
+
+            # Application-oriented: An entracnce penalty is added when the object is located at the entrance area. You can set custom entrance areas here.
+            # Conditions around the borders are just applicable for applications where objects enter and leave the observation area from the borders of images
+            _entrance_penalty = 0.0
+            _left_cond = (targets[unmatched_set][0] + targets[unmatched_set][2]/2) / w_f
+            _right_cond = (targets[unmatched_set][0] - targets[unmatched_set][2]/2) / w_f
+            _top_cond = (targets[unmatched_set][1] + targets[unmatched_set][3]/2) / h_f
+            _bottom_cond = (targets[unmatched_set][1] - targets[unmatched_set][3]/2) / h_f
+
+            if _left_cond < 0.05:
+                _entrance_penalty = (1.0 - _left_cond) * 0.1
+                if _right_cond < 0.001:
+                    _entrance_penalty = 2.0 * _entrance_penalty
+            elif _right_cond > 0.95:
+                _entrance_penalty = _right_cond * 0.1
+                if _left_cond > 0.999:
+                    _entrance_penalty = 2.0 * _entrance_penalty
+            elif _top_cond < 0.05:
+                _entrance_penalty = (1.0 - _top_cond) * 0.1
+                if _bottom_cond < 0.001:
+                    _entrance_penalty = 2.0 * _entrance_penalty
+            elif _bottom_cond > 0.95:
+                _entrance_penalty = _bottom_cond * 0.1
+                if _top_cond > 0.999:
+                    _entrance_penalty = 2.0 * _entrance_penalty
 
             #print("Unmatched ID", track_ids[unmatched_set])
             #print("Global best:", global_best, best_particles4targets[unmatched_set]['pre_match'])
 
+
+
+
+
+
+
             tracks_lost_count[unmatched_target_ID] += 1.0
-            if _entrance_penalty > 0.0:
-                tracks_age[unmatched_target_ID] += 3.0 * int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty))
-                #print("increase",int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _entrance_penalty)))
-            else:
-                tracks_age[unmatched_target_ID] += 1.0 * int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _dynamic_penalty))
-                #print("increase",int(np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _dynamic_penalty)))
+            decay_sigma = ID_TIMEOUT / 3.0
+            decay_acceleration = 1.0 - np.exp(-(tracks_lost_count[unmatched_target_ID]**2)/(2.0 * decay_sigma**2))
+            lost_cost = 1.0 - best_particles4targets[unmatched_set]['his_sim'] + _entrance_penalty  #+  _dynamic_penalty # - best_particles4targets[unmatched_set]['pre_match'] 
+            tracks_age[unmatched_target_ID] += decay_acceleration * lost_cost * ID_TIMEOUT
 
+            track_penalties[unmatched_target_ID] += decay_acceleration * lost_cost
 
-            fitness_cost = MAX_PENALTY * (1.0 - best_particles4targets[unmatched_set]['fitness'])
-            current_penalty = (MAX_PENALTY + fitness_cost) * 1.0/ID_TIMEOUT
-            track_penalties[unmatched_target_ID] += current_penalty * np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['pre_match'] + _dynamic_penalty)
+            #if unmatched_target_ID == 16:
+            #    print("Track lost count of 16:", decay_sigma, decay_acceleration, lost_cost, tracks_lost_count[unmatched_target_ID], tracks_age[unmatched_target_ID])
+
             #print("Value", best_particles4targets[unmatched_set]['pre_match'])
+            ################################################################### Still need these ????
             if tracks_lost_count[unmatched_target_ID] < 0.0:
                 tracks_lost_count[unmatched_target_ID] = 0.0
                 tracks_age[unmatched_target_ID] = 0.0
@@ -1624,7 +1639,12 @@ class GenTrack:
                 track_penalties[unmatched_target_ID] = MAX_PENALTY
             elif track_penalties[unmatched_target_ID] < 0.0:
                 track_penalties[unmatched_target_ID] = 0.0
+
+
                 
+
+
+
 
         # Increment unmatched track counters and remove expired tracks
         tracks_age = {tid: age for tid, age in tracks_age.items() if age <= ID_TIMEOUT}
@@ -1672,7 +1692,8 @@ class GenTrack:
         updated_velocities = np.zeros_like(targets, dtype=float)
         for i, tid in enumerate(track_ids):
             state_history = track_histories[tid]
-            trend_vel = self.vel_regression(state_history, history_buffer/3.0)
+            lost_count = tracks_lost_count[tid]
+            trend_vel = self.vel_regression(state_history, lost_count, history_buffer/3.0)
 
             #if len(state_history) >=2:
             #    vel_series = [state_history[k] - state_history[k-1] for k in range(1, len(state_history))]
