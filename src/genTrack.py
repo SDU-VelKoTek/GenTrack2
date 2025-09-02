@@ -702,9 +702,9 @@ class GenTrack:
 
         _wh_ratio = detection_box[2] / detection_box[3]
         if _wh_ratio < 1.0:
-            max_dist = 1.5 * (np.sqrt(detection[2] * detection[2] + _wh_ratio * _wh_ratio * detection[3] * detection[3]))
+            max_dist = 1.2 * (np.sqrt(detection[2] * detection[2] + _wh_ratio * _wh_ratio * detection[3] * detection[3]))
         else:
-            max_dist = 1.5 * (np.sqrt(detection[2] * detection[2] + (detection[3]/ _wh_ratio) * (detection[3]/ _wh_ratio)))
+            max_dist = 1.2 * (np.sqrt(detection[2] * detection[2] + (detection[3]/ _wh_ratio) * (detection[3]/ _wh_ratio)))
 
         if detection_box[0] + detection_box[2] / 2 > 0.995 * frame_width or detection_box[0] + detection_box[2] / 2 < 0.005 * frame_width or detection_box[1] + detection_box[3] / 2 > 0.995 * frame_height or detection_box[1] + detection_box[3] / 2 < 0.005 * frame_height:
             max_dist = 0.65 * (np.sqrt(detection[2] * detection[2] + detection[3] * detection[3]))
@@ -1459,6 +1459,7 @@ class GenTrack:
                 track_histories[matched_target_ID].pop(0)
             ##################################################
 
+
         # Process unmatched tracks (using indices, real IDs will be retrieved from track_ids)
         unmatched_particle_set_indices = set(range(len(track_ids))) - set(matched_particle_set_indices)
         #print("Matches:", matched_particle_set_indices)
@@ -1467,100 +1468,74 @@ class GenTrack:
 
             unmatched_target_ID = track_ids[unmatched_set]
 
+            
             # Update the state of unmatched track by its PSO global best
             global_best = best_particles4targets[unmatched_set]['position']
+            #pso_state = np.array(global_best[:4], dtype=float)
             targets[unmatched_set] = np.array(global_best[:4], dtype=int)
+
+            # For prolonged occlusions, the PSO global best has a small contributions, we can ignore this update, and rely totally on regressed velocity and social contributions as below
 
             #if track_ids[unmatched_set] == 28:
             #    print("History similarity of the best fitness particle of ID %d: %f"%(track_ids[unmatched_set], best_particles4targets[unmatched_set]['his_sim']))
 
-
-
-
-
+            #######################################################################################
+            recovery_flag = False
             bounded_max = False
+            warn_vel_prev = velocities[unmatched_set][:2]
+            warn_pos_prev = targets[unmatched_set][:2]
+            predicted_state = np.copy(targets[unmatched_set])
+            min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
+            if np.linalg.norm(warn_vel_prev) > min_vel:
+                predicted_state[:2] = warn_pos_prev + warn_vel_prev
+
             # Social contributions to update warn track state
-            if len(neighbors[unmatched_set]) < 1: # and _entrance_penalty == 0:
-                neighbors[unmatched_set] = self.find_neighbors(unmatched_set, targets, search_type = 'extended', range_type = 'square')
+            #if len(neighbors[unmatched_set]) < 1:
+            #    neighbors[unmatched_set] = self.find_neighbors(unmatched_set, targets, search_type = 'extended', range_type = 'square')
 
-            if len(neighbors[unmatched_set]) > 0: # and _entrance_penalty == 0:
-                predicted_neighbors = []
-                vel_neighbors = []
-                neighbor_pre_state = []
+            strong_neighbors = [idx for idx in neighbors[unmatched_set] if idx in matched_particle_set_indices]
 
-                #neighbors_ids = []
-
-                for idx in neighbors[unmatched_set]:
-                    if idx in matched_particle_set_indices:
-                        neighbor = targets[idx]
+            if len(strong_neighbors) > 0:
+                neighbor_vels = np.array([velocities[idx][:2] for idx in strong_neighbors])
+                neighbor_centers = np.array([targets[idx][:2] for idx in strong_neighbors])
+                mean_neighbor_vel = np.median(neighbor_vels, axis=0)
+                if np.linalg.norm(mean_neighbor_vel) > 1e-3:
+                    norm_warn_vel = np.linalg.norm(warn_vel_prev)
+                    norm_neighbor_vel = np.linalg.norm(mean_neighbor_vel)
+                    cos_sim = 0.0
+                    if norm_warn_vel > 1e-3 and norm_neighbor_vel > 1e-3:
+                        cos_sim = np.dot(warn_vel_prev, mean_neighbor_vel) / (norm_warn_vel * norm_neighbor_vel)
+                    
+                    # The warn track is moving together with its neighbours, in the same moving direction
+                    if cos_sim > 0.8:
+                        predicted_state[:2] = warn_pos_prev + mean_neighbor_vel
+                        # Recovery is uniquely activated once the warn track moving together with the strong track
+                        recovery_flag = True
                     else:
-                        neighbor = previous_targets[idx]
-                    predicted_neighbors.append(neighbor)
-                    vel_neighbors.append(velocities[idx])
-                    neighbor_pre_state.append(previous_targets[idx])
+                        recovery_flag = True
+                        neighbor_center = np.median(neighbor_centers, axis=0)
+                        delta_pos = warn_pos_prev - neighbor_center
 
-                    #neighbors_ids.append(track_ids[idx])
+                        perp_dir = np.array([-delta_pos[1], delta_pos[0]])
+                        norm_perp = np.linalg.norm(perp_dir)
+                        if norm_perp > 1e-6:
+                            perp_dir /= norm_perp
+                        
+                        # Always get perp_dir, so that angle(perp_dir, mean_neighbor_vel) > 90 degrees, to push it away from neighbors
+                        if np.dot(perp_dir, mean_neighbor_vel) > 0:
+                            perp_dir = - perp_dir
+                        
+                        # The force should depend on the current velocity
+                        push_factor = 0.01 * norm_warn_vel
+                        new_vel = warn_vel_prev + push_factor * perp_dir
+                        predicted_state[:2] = warn_pos_prev + new_vel
 
-                predicted_neighbors = np.array(predicted_neighbors)
-                vel_neighbors = np.array(vel_neighbors)
-                neighbor_pre_state = np.array(neighbor_pre_state)
-                mean_neighbor_state = np.median(predicted_neighbors, axis=0)
-                delta_pos = mean_neighbor_state[:2] - targets[unmatched_set][:2]
-                #print("Additional update ... ")
-                min_vel = 0.3 * np.sqrt(targets[unmatched_set][2] * targets[unmatched_set][2] + targets[unmatched_set][3] * targets[unmatched_set][3])
+            #pso_trust = 0.1
+            #targets[unmatched_set] = pso_trust * pso_state + (1.0 - pso_trust) * predicted_state
+            targets[unmatched_set] = predicted_state
+            targets[unmatched_set], bounded_max = self.state_bounded(targets[unmatched_set], w_f, h_f)
 
-                mean_neighbor_velocity = np.median(vel_neighbors[:, :2], axis=0)  # Uniquely consider velocity of center
-                norm_vel_neighbor = np.linalg.norm(mean_neighbor_velocity) 
-                norm_vel_target = np.linalg.norm(velocities[unmatched_set][:2])
-                direction_aligned = 1000
-                if norm_vel_neighbor > 1e-3 and norm_vel_target > 1e-3:
-                    cos_sim = np.dot(velocities[unmatched_set][:2], mean_neighbor_velocity) / (norm_vel_target * norm_vel_neighbor)
-                    #angle = np.arccos(np.clip(cos_sim, -1.0, 1.0))
-                    #if angle < np.deg2rad(30): direction_aligned = 1
-                    #elif angle > np.deg2rad(170): direction_aligned = -1 
-                    if cos_sim > 0.8: direction_aligned = 1
-                    elif cos_sim < -0.8: direction_aligned = -1
-                    elif abs(cos_sim) < 0.1: direction_aligned = 0
-
-                if direction_aligned == 1:
-                    mean_neighbor_prev = np.median(neighbor_pre_state, axis=0)
-                    move_step = mean_neighbor_state - mean_neighbor_prev
-                    targets[unmatched_set][:2] += move_step[:2]
-                    #targets[unmatched_set][:2] += mean_neighbor_velocity
-                #elif direction_aligned == -1:
-                #    velocity_unit = velocities[unmatched_set][:2] / norm_vel_target
-                #    projected_vel = np.dot(delta_pos, velocity_unit) * velocity_unit
-                #    targets[unmatched_set][:2] += lamda_social * projected_vel
-                #    delta_size = mean_neighbor_state[2:] - targets[unmatched_set][2:]
-                #    targets[unmatched_set][2:] += lamda_social * lamda_social * delta_size
-                elif direction_aligned == 0:
-                    velocity_unit = velocities[unmatched_set][:2] / norm_vel_target
-                    projected_vel = np.dot(delta_pos, velocity_unit) * velocity_unit
-                    targets[unmatched_set][:2] -= lamda_social * lamda_social * projected_vel
-                    delta_size = mean_neighbor_state[2:] - targets[unmatched_set][2:]
-                    targets[unmatched_set][2:] -= lamda_social * lamda_social * lamda_social * delta_size
-                #elif norm_vel_target > min_vel:
-                #    velocity_unit = velocities[unmatched_set][:2] / norm_vel_target
-                #    projected_vel = np.dot(delta_pos, velocity_unit) * velocity_unit
-                #    targets[unmatched_set][:2] += projected_vel
-                #    # Update size (w, h)
-                #    delta_size = mean_neighbor_state[2:] - targets[unmatched_set][2:]
-                #    targets[unmatched_set][2:] += lamda_social * delta_size
-
-            else:
-                ##################################################
-                ########### OBTAINED TREND-SEED VELOCITY #########
-                trend_vel = velocities[unmatched_set][:2]
-                
-                ## UPDATE STATE OF WARN TRACKS BY TREND_SEED VEL #
-                min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
-                if np.linalg.norm(trend_vel) > min_vel:
-
-                    #######################################################################################
-                    targets[unmatched_set][:2] += trend_vel
-                    #targets[unmatched_set] += velocities[unmatched_set]
-                    targets[unmatched_set], bounded_max = self.state_bounded(targets[unmatched_set], w_f, h_f)
-                    #######################################################################################
+            #######################################################################################
 
             ###### UPDATE TRACK HISTORY FOR WARN TRACKS ######
             if not bounded_max:
@@ -1568,6 +1543,8 @@ class GenTrack:
                 if len(track_histories[unmatched_target_ID]) > history_buffer:
                     track_histories[unmatched_target_ID].pop(0)
             ##################################################
+
+
 
 
 
@@ -1613,18 +1590,21 @@ class GenTrack:
             #print("Global best:", global_best, best_particles4targets[unmatched_set]['pre_match'])
 
 
-
-
-
-
-
             tracks_lost_count[unmatched_target_ID] += 1.0
             decay_sigma = ID_TIMEOUT / 3.0
             decay_acceleration = 1.0 - np.exp(-(tracks_lost_count[unmatched_target_ID]**2)/(2.0 * decay_sigma**2))
-            lost_cost = 1.0 - best_particles4targets[unmatched_set]['his_sim'] + _entrance_penalty  #+  _dynamic_penalty # - best_particles4targets[unmatched_set]['pre_match'] 
-            tracks_age[unmatched_target_ID] += decay_acceleration * lost_cost * ID_TIMEOUT
+            lost_cost = 1.0 - best_particles4targets[unmatched_set]['his_sim'] + _entrance_penalty
 
-            track_penalties[unmatched_target_ID] += decay_acceleration * lost_cost
+            if recovery_flag:
+                recovery_sign = np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['his_sim'] + _entrance_penalty)
+            else:
+                recovery_sign = 1.0
+
+            tracks_age[unmatched_target_ID] += recovery_sign * decay_acceleration * lost_cost * ID_TIMEOUT
+            track_penalties[unmatched_target_ID] += recovery_sign * decay_acceleration * lost_cost
+
+
+
 
             #if unmatched_target_ID == 16:
             #    print("Track lost count of 16:", decay_sigma, decay_acceleration, lost_cost, tracks_lost_count[unmatched_target_ID], tracks_age[unmatched_target_ID])
