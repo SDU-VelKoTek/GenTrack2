@@ -1,3 +1,8 @@
+'''
+A Hybrid Approach for Visual Multi-Object Tracking
+Maintenance: Toan Van Nguyen, email: toanvn@mmmi.sdu.dk
+'''
+
 import matplotlib.pyplot as plt
 from collections import deque
 import numpy as np
