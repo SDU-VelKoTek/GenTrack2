@@ -1548,7 +1548,6 @@ class GenTrack:
             tracks_age[unmatched_target_ID] += recovery_sign * decay_acceleration * lost_cost * ID_TIMEOUT
             track_penalties[unmatched_target_ID] += recovery_sign * decay_acceleration * lost_cost
 
-            #print("Value", best_particles4targets[unmatched_set]['pre_match'])
             ################################################################### 
             if tracks_age[unmatched_target_ID] < 0.0:
                 tracks_age[unmatched_target_ID] = 0.0
