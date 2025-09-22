@@ -701,15 +701,15 @@ class GenTrack:
 
         _wh_ratio = detection_box[2] / detection_box[3]
         if _wh_ratio < 1.0:
-            max_dist = 1.2 * (np.sqrt(detection[2] * detection[2] + _wh_ratio * _wh_ratio * detection[3] * detection[3]))
+            max_dist = 0.9 * (np.sqrt(detection[2] * detection[2] + _wh_ratio * _wh_ratio * detection[3] * detection[3]))
         else:
-            max_dist = 1.2 * (np.sqrt(detection[2] * detection[2] + (detection[3]/ _wh_ratio) * (detection[3]/ _wh_ratio)))
+            max_dist = 0.9 * (np.sqrt(detection[2] * detection[2] + (detection[3]/ _wh_ratio) * (detection[3]/ _wh_ratio)))
 
         if detection_box[0] + detection_box[2] / 2 > 0.995 * frame_width or detection_box[0] + detection_box[2] / 2 < 0.005 * frame_width or detection_box[1] + detection_box[3] / 2 > 0.995 * frame_height or detection_box[1] + detection_box[3] / 2 < 0.005 * frame_height:
             max_dist = 0.65 * (np.sqrt(detection[2] * detection[2] + detection[3] * detection[3]))
 
         if np.linalg.norm(particle_box[2:]) / np.linalg.norm(detection_box[2:]) > 1.5 or np.linalg.norm(detection_box[2:]) / np.linalg.norm(particle_box[2:]) > 1.5:   
-            max_dist /= 1.2
+            max_dist /= 1.5
         
         if cost_function == 'IoU':
             iou = self.compute_iou(particle_box, detection_box)
@@ -1389,6 +1389,8 @@ class GenTrack:
             ######################################################
             max_vel = 0.3 * np.sqrt(targets[i][2]**2 + targets[i][3]**2)
             if np.linalg.norm(np.array(previous_targets[i]) - np.array(detections[j])) > max_vel:
+                #targets[i][:2] = detections[j][:2] 
+                #targets[i][2:] = (previous_targets[i][2:] + detections[j][2:]) / 2
                 targets[i] = (previous_targets[i] + detections[j]) / 2
             else:
                 targets[i] = detections[j]
@@ -1433,7 +1435,7 @@ class GenTrack:
                 if _right_cond < 0.001:
                     _entrance_penalty = 2.0 * _entrance_penalty
             elif _right_cond > 0.95:
-                _entrance_penalty = _right_cond * 0.1
+                _entrance_penalty = _right_cond * 0.03 # 0.1
                 if _left_cond > 0.999:
                     _entrance_penalty = 2.0 * _entrance_penalty
             elif _top_cond < 0.1:
@@ -1441,7 +1443,7 @@ class GenTrack:
                 if _bottom_cond < 0.001:
                     _entrance_penalty = 2.0 * _entrance_penalty
             elif _bottom_cond > 0.95:
-                _entrance_penalty = _bottom_cond * 0.1
+                _entrance_penalty = _bottom_cond * 0.03  #0.1
                 if _top_cond > 0.999:
                     _entrance_penalty = 2.0 * _entrance_penalty
 
@@ -1467,12 +1469,12 @@ class GenTrack:
                 predicted_state[:2] = warn_pos_prev + warn_vel_prev
 
             # Social contributions to update warn track state
-            if len(neighbors[unmatched_set]) < 1:
+            if len(neighbors[unmatched_set]) < 1 and _entrance_penalty < 1e-6:
                 neighbors[unmatched_set] = self.find_neighbors(unmatched_set, targets, search_type = 'extended', range_type = 'square')
 
             strong_neighbors = [idx for idx in neighbors[unmatched_set] if idx in matched_particle_set_indices]
 
-            if len(strong_neighbors) > 0:
+            if len(strong_neighbors) > 0 and _entrance_penalty < 1e-6:
                 neighbor_vels = np.array([velocities[idx][:2] for idx in strong_neighbors])
                 neighbor_centers = np.array([targets[idx][:2] for idx in strong_neighbors])
                 neighbor_center = np.median(neighbor_centers, axis=0)
@@ -1488,7 +1490,7 @@ class GenTrack:
                     recovery_flag = True
 
                     # The warn track is moving together with its neighbours, in the same moving direction
-                    if cos_sim > 0.8 and _entrance_penalty < 1e-6:
+                    if cos_sim > 0.8:
                         neighbor_pre_centers = np.array([previous_targets[idx][:2] for idx in strong_neighbors])
                         warn_prev_center = previous_targets[unmatched_set][:2]
                         prev_delta_pos = np.median(neighbor_pre_centers, axis=0) - warn_prev_center
@@ -1499,19 +1501,22 @@ class GenTrack:
                         delta_pos = warn_pos_prev - neighbor_center
                         perp_dir = np.array([-delta_pos[1], delta_pos[0]])
                         norm_perp = np.linalg.norm(perp_dir)
-                        if norm_perp > 1e-3:
-                            perp_dir /= norm_perp
                         
                         # Always get perp_dir, so that angle(perp_dir, mean_neighbor_vel) > 90 degrees, to push it away from neighbors
                         if np.dot(perp_dir, mean_neighbor_vel) > 0:
                             perp_dir = - perp_dir
                         
                         # The force should depend on the current velocity and the distance from warn track to occluder
-                        radius = 0.1 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
-                        if norm_perp > 1e-6:
-                            push_factor = norm_warn_vel * radius / np.linalg.norm(delta_pos)
+                        if targets[unmatched_set][1] / h_f < 0.1: 
+                            radius = 0.08 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2) #0.08
                         else:
-                            push_factor = 0.01 * norm_warn_vel
+                            radius = 0.03 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2) #0.05
+
+                        if norm_perp > 1e-3:
+                            push_factor = norm_warn_vel * radius / norm_perp
+                            perp_dir /= norm_perp
+                        else:
+                            push_factor = norm_warn_vel * radius
 
                         new_vel = warn_vel_prev + push_factor * perp_dir
                         predicted_state[:2] = warn_pos_prev + new_vel
@@ -1600,20 +1605,15 @@ class GenTrack:
         for i, tid in enumerate(track_ids):
             state_history = track_histories[tid]
             lost_count = tracks_lost_count[tid]
-            trend_vel = self.vel_regressionF(state_history, lost_count, 0.4*history_buffer)
-
-            #if len(state_history) >=2:
-            #    vel_series = [state_history[k] - state_history[k-1] for k in range(1, len(state_history))]
-            #    temporal_weights = np.linspace(1, len(vel_series), num=len(vel_series))
-            #    temporal_weights /= np.sum(temporal_weights)
-            #    trend_vel = np.sum([weight * vel for weight, vel in zip(temporal_weights, vel_series)], axis=0)
-            #else:
-            #    trend_vel = np.zeros_like(targets[i], dtype=float)
-            
+            if targets[i][0] / w_f > 0.95 or  targets[i][0] / w_f < 0.05 or targets[i][1] / h_f > 0.95 or targets[i][1] / h_f < 0.05:
+                min_frames =  1.0 * history_buffer
+            else:
+                min_frames =  0.4 * history_buffer
+            trend_vel = self.vel_regressionF(state_history, lost_count, min_frames)
             updated_velocities[i] = trend_vel
 
-        # Plus Low Pass Filter
-        trend_gain = 0.5
+        # (Additional) Plus A Low Pass Filter
+        trend_gain = 0.98
         updated_velocities[:len(velocities)] = trend_gain * updated_velocities[:len(velocities)] + (1.0 - trend_gain) * velocities    
 
         #print("tracks_lost_count:", tracks_lost_count)
