@@ -489,9 +489,9 @@ class GenTrack:
         u_i, v_i, w_i, h_i = target_i[:4]
 
         if search_type == 'regular':
-            radius = 0.25 * np.sqrt(w_i * w_i + h_i * h_i) # 1.0
+            radius = 0.25 * np.sqrt(w_i * w_i + h_i * h_i) 
         elif search_type == 'extended':
-            radius = 0.5 * np.sqrt(w_i * w_i + h_i * h_i)  # 2.0
+            radius = 0.5 * np.sqrt(w_i * w_i + h_i * h_i)  
         else:
             radius = 0
             print("[Search type error] Check again neighbor search type ...")
@@ -1179,7 +1179,6 @@ class GenTrack:
                 targets[i] = (previous_targets[i] + detections[j]) / 2
             else:
                 targets[i] = detections[j]
-            #targets[i] = detections[j]
             ######################################################
 
             track_classes[i] = classes[j]
@@ -1225,10 +1224,6 @@ class GenTrack:
                     track_histories[unmatched_target_ID].pop(0)
             ##################################################
 
-            _dynamic_penalty = 0.0
-            if np.linalg.norm(np.array(targets[unmatched_set]) - np.array(previous_targets[unmatched_set])) < 1e-3:
-                _dynamic_penalty = 1.0 - TRACK_RECOVERY
-
             # Application-oriented: An entracnce penalty is added when the object is located at the entrance area. You can set custom entrance areas here.
             # Conditions around the borders are just applicable for applications where objects enter and leave the observation area from the borders of images
             _entrance_penalty = 0.0
@@ -1255,9 +1250,9 @@ class GenTrack:
                     _entrance_penalty = 2.0 * _entrance_penalty
 
             tracks_lost_count[unmatched_target_ID] += 1.0
-            decay_sigma = ID_TIMEOUT / 3.0
+            decay_sigma = ID_TIMEOUT / 2.0
             decay_acceleration = 1.0 - np.exp(-(tracks_lost_count[unmatched_target_ID]**2)/(2.0 * decay_sigma**2))
-            lost_cost = 1.0 - best_particles4targets[unmatched_set]['his_sim'] + _entrance_penalty  #+  _dynamic_penalty # - best_particles4targets[unmatched_set]['pre_match'] 
+            lost_cost = 1.0 - best_particles4targets[unmatched_set]['his_sim'] + _entrance_penalty  # - best_particles4targets[unmatched_set]['pre_match'] 
             tracks_age[unmatched_target_ID] += decay_acceleration * lost_cost * ID_TIMEOUT
 
             track_penalties[unmatched_target_ID] += decay_acceleration * lost_cost
@@ -1384,7 +1379,6 @@ class GenTrack:
                 continue
 
             matched_target_ID = track_ids[i]
-            #print("matched track ID:",matched_target_ID)
 
             ######################################################
             max_vel = 0.3 * np.sqrt(targets[i][2]**2 + targets[i][3]**2)
@@ -1394,7 +1388,6 @@ class GenTrack:
                 targets[i] = (previous_targets[i] + detections[j]) / 2
             else:
                 targets[i] = detections[j]
-            #targets[i] = detections[j]
             ######################################################
 
             track_classes[i] = 0 #classes[j]
@@ -1418,10 +1411,7 @@ class GenTrack:
 
             unmatched_target_ID = track_ids[unmatched_set]
 
-            _dynamic_penalty = 0.0
-            if np.linalg.norm(np.array(targets[unmatched_set]) - np.array(previous_targets[unmatched_set])) < 1e-3:
-                _dynamic_penalty = 1.0 - TRACK_RECOVERY
-
+            ####### (Optional)
             # Application-oriented: An entracnce penalty is added when the object is located at the entrance area. You can set custom entrance areas here.
             # Conditions around the borders are just applicable for applications where objects enter and leave the observation area from the borders of images
             _entrance_penalty = 0.0
@@ -1431,19 +1421,19 @@ class GenTrack:
             _bottom_cond = (targets[unmatched_set][1] - targets[unmatched_set][3]/2) / h_f
 
             if _left_cond < 0.1:
-                _entrance_penalty = (1.0 - _left_cond) * 0.03
+                _entrance_penalty = (1.0 - _left_cond) * 0.05
                 if _right_cond < 0.001:
                     _entrance_penalty = 2.0 * _entrance_penalty
-            elif _right_cond > 0.95:
-                _entrance_penalty = _right_cond * 0.03 # 0.1
+            elif _right_cond > 0.9:
+                _entrance_penalty = _right_cond * 0.05
                 if _left_cond > 0.999:
                     _entrance_penalty = 2.0 * _entrance_penalty
             elif _top_cond < 0.1:
-                _entrance_penalty = (1.0 - _top_cond) * 0.03
+                _entrance_penalty = (1.0 - _top_cond) * 0.05
                 if _bottom_cond < 0.001:
                     _entrance_penalty = 2.0 * _entrance_penalty
-            elif _bottom_cond > 0.95:
-                _entrance_penalty = _bottom_cond * 0.03  #0.1
+            elif _bottom_cond > 0.9:
+                _entrance_penalty = _bottom_cond * 0.05
                 if _top_cond > 0.999:
                     _entrance_penalty = 2.0 * _entrance_penalty
 
@@ -1456,8 +1446,6 @@ class GenTrack:
                 print("Global best error occured with target ID", unmatched_target_ID)
                 pass
             
-            #targets[unmatched_set] = np.array(global_best[:4], dtype=int)
-
             #######################################################################################
             recovery_flag = False
             bounded_max = False
@@ -1469,35 +1457,34 @@ class GenTrack:
                 predicted_state[:2] = warn_pos_prev + warn_vel_prev
 
             # Social contributions to update warn track state
-            if len(neighbors[unmatched_set]) < 1 and _entrance_penalty < 1e-6:
+            if len(neighbors[unmatched_set]) < 1 and _entrance_penalty < 1e-3:
                 neighbors[unmatched_set] = self.find_neighbors(unmatched_set, targets, search_type = 'extended', range_type = 'square')
 
             strong_neighbors = [idx for idx in neighbors[unmatched_set] if idx in matched_particle_set_indices]
 
-            if len(strong_neighbors) > 0 and _entrance_penalty < 1e-6:
+            if len(strong_neighbors) > 0 and _entrance_penalty < 1e-3:
                 neighbor_vels = np.array([velocities[idx][:2] for idx in strong_neighbors])
                 neighbor_centers = np.array([targets[idx][:2] for idx in strong_neighbors])
                 neighbor_center = np.median(neighbor_centers, axis=0)
                 mean_neighbor_vel = np.median(neighbor_vels, axis=0)
-                if np.linalg.norm(mean_neighbor_vel) > 1e-3:
+                norm_neighbor_vel = np.linalg.norm(mean_neighbor_vel)
+                if norm_neighbor_vel > 0.1*min_vel:
                     norm_warn_vel = np.linalg.norm(warn_vel_prev)
-                    norm_neighbor_vel = np.linalg.norm(mean_neighbor_vel)
                     cos_sim = 0.0
-                    if norm_warn_vel > 1e-3 and norm_neighbor_vel > 1e-3:
+                    if norm_warn_vel > 1e-3:
                         cos_sim = np.dot(warn_vel_prev, mean_neighbor_vel) / (norm_warn_vel * norm_neighbor_vel)
                     
                     # Recovery is uniquely activated once the warn track having the dynamic strong-track neighbours
                     recovery_flag = True
 
                     # The warn track is moving together with its neighbours, in the same moving direction
-                    if cos_sim > 0.8:
+                    if cos_sim > 0.75:
                         neighbor_pre_centers = np.array([previous_targets[idx][:2] for idx in strong_neighbors])
                         warn_prev_center = previous_targets[unmatched_set][:2]
                         prev_delta_pos = np.median(neighbor_pre_centers, axis=0) - warn_prev_center
                         predicted_state[:2]  = neighbor_center - prev_delta_pos
                         #predicted_state[:2] = warn_pos_prev + mean_neighbor_vel
                     else:
-                        #neighbor_center = np.median(neighbor_centers, axis=0)
                         delta_pos = warn_pos_prev - neighbor_center
                         perp_dir = np.array([-delta_pos[1], delta_pos[0]])
                         norm_perp = np.linalg.norm(perp_dir)
@@ -1507,10 +1494,11 @@ class GenTrack:
                             perp_dir = - perp_dir
                         
                         # The force should depend on the current velocity and the distance from warn track to occluder
-                        if targets[unmatched_set][1] / h_f < 0.1: 
-                            radius = 0.08 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2) #0.08
+                        if targets[unmatched_set][1] / h_f < 0.1 or targets[unmatched_set][1] / h_f > 0.9 or targets[unmatched_set][0] / w_f < 0.1 or targets[unmatched_set][0] / w_f > 0.9:
+                            # (Optional) Push stronger in entrance areas 
+                            radius = 0.3 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2) 
                         else:
-                            radius = 0.03 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2) #0.05
+                            radius = 0.15 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2) 
 
                         if norm_perp > 1e-3:
                             push_factor = norm_warn_vel * radius / norm_perp
@@ -1520,7 +1508,7 @@ class GenTrack:
 
                         new_vel = warn_vel_prev + push_factor * perp_dir
                         predicted_state[:2] = warn_pos_prev + new_vel
-                        pso_trust = 0.1
+                        pso_trust = 0.2
                         predicted_state = pso_trust * pso_state + (1.0 - pso_trust) * predicted_state
 
             targets[unmatched_set] = predicted_state
@@ -1533,15 +1521,19 @@ class GenTrack:
                 track_histories[unmatched_target_ID].append(targets[unmatched_set].copy())
                 if len(track_histories[unmatched_target_ID]) > history_buffer:
                     track_histories[unmatched_target_ID].pop(0)
+            #else:
+            #    track_histories[unmatched_target_ID].append(predicted_state.copy())
+            #    if len(track_histories[unmatched_target_ID]) > history_buffer:
+            #        track_histories[unmatched_target_ID].pop(0)
             ##################################################
 
             tracks_lost_count[unmatched_target_ID] += 1.0
-            decay_sigma = ID_TIMEOUT / 3.0
+            decay_sigma = ID_TIMEOUT / 2.0
             decay_acceleration = 1.0 - np.exp(-(tracks_lost_count[unmatched_target_ID]**2)/(2.0 * decay_sigma**2))
             lost_cost = 1.0 - best_particles4targets[unmatched_set]['his_sim'] + _entrance_penalty
 
             if recovery_flag:
-                recovery_sign = np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['his_sim'] + _entrance_penalty) # + _dynamic_penalty)
+                recovery_sign = np.sign(TRACK_RECOVERY - best_particles4targets[unmatched_set]['his_sim'] + _entrance_penalty) 
             else:
                 recovery_sign = 1.0
 
@@ -1578,8 +1570,6 @@ class GenTrack:
             if confidences[detection_idx] >= DETECTION_THRESH:
                 new_target = detections[detection_idx]
                 targets = np.vstack([targets, new_target])
-                #print("New class", classes[detection_idx])
-                #print("Track class", track_classes)
                 track_classes = np.append(track_classes, 0) #classes[detection_idx])
                 previous_targets = np.vstack([previous_targets, new_target])
                 tracks_lost_count[next_id] = 0.0
@@ -1605,14 +1595,15 @@ class GenTrack:
             state_history = track_histories[tid]
             lost_count = tracks_lost_count[tid]
             if targets[i][0] / w_f > 0.95 or  targets[i][0] / w_f < 0.05 or targets[i][1] / h_f > 0.95 or targets[i][1] / h_f < 0.05:
+                # (Optional) Use larger frame window in entrance areas 
                 min_frames =  1.0 * history_buffer
             else:
-                min_frames =  0.4 * history_buffer
+                min_frames =  0.5 * history_buffer 
             trend_vel = self.vel_regressionF(state_history, lost_count, min_frames)
             updated_velocities[i] = trend_vel
 
         # (Additional) Plus A Low Pass Filter
-        trend_gain = 0.98
+        trend_gain = 0.8
         updated_velocities[:len(velocities)] = trend_gain * updated_velocities[:len(velocities)] + (1.0 - trend_gain) * velocities    
 
         #print("tracks_lost_count:", tracks_lost_count)
