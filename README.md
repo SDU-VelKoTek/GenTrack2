@@ -1,8 +1,8 @@
 <h1>A Hybrid Approach for Visual Multi-Object Tracking</h1>
 
-**This repository provides a source-code reference implementation of an updated version of our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), which emphasizes on occlusions and smooth trajectories. Here, a new scheme for updating weak tracks is proposed. Besides, a velocity regression is conducted to deal with noises during tracking.**
+**This repository provides a source-code reference implementation of an updated version of our GenTrack, which emphasizes on occlusions and smooth trajectories. Here, a new scheme for updating weak tracks is proposed. Besides, a velocity regression is conducted to deal with noises during tracking.**
 
-This updated version provides a better performance in compasiron with the first [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git). To under more clearly about the philosophy of our GenTrack, please visit [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related publication and source-code.    
+This updated version provides a better performance in compasiron with the first version of GenTrack. To under more clearly about the philosophy of our GenTrack, please visit [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related publication and source-code.    
 
 Same as [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), the source-code in this repository is mainly for debugging and re-development. To customize trackers with your own detector, you can refer the framework in our [MooTrack360](https://github.com/SDU-VelKoTek/MOOTrack360.git) 
 
