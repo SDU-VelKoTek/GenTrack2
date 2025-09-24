@@ -6,6 +6,8 @@ This updated version provides a better performance in compasiron with the first 
 
 Same as [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), the source-code in this repository is mainly for debugging and re-development. To customize trackers with your own detector, you can refer the framework in our [MooTrack360](https://github.com/SDU-VelKoTek/MOOTrack360.git) 
 
+### Implementation
+
 ### [Figure 1] Overview of the proposed method pipeline :
 <p align="center">
   <img src="results/Figure1.jpg" alt="Result1" />
