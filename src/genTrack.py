@@ -889,6 +889,8 @@ class GenTrack:
                 pass
             else:
                 return np.zeros(state_series.shape[1], dtype=float)
+        else:
+            min_frames = len(state_series)
 
         n = len(state_series)
         t = np.arange(n)
@@ -1420,11 +1422,11 @@ class GenTrack:
             _top_cond = (targets[unmatched_set][1] + targets[unmatched_set][3]/2) / h_f
             _bottom_cond = (targets[unmatched_set][1] - targets[unmatched_set][3]/2) / h_f
 
-            if _left_cond < 0.1:
+            if _left_cond < 0.05:
                 _entrance_penalty = (1.0 - _left_cond) * 0.05
                 if _right_cond < 0.001:
                     _entrance_penalty = 2.0 * _entrance_penalty
-            elif _right_cond > 0.9:
+            elif _right_cond > 0.95:
                 _entrance_penalty = _right_cond * 0.05
                 if _left_cond > 0.999:
                     _entrance_penalty = 2.0 * _entrance_penalty
@@ -1437,11 +1439,13 @@ class GenTrack:
                 if _top_cond > 0.999:
                     _entrance_penalty = 2.0 * _entrance_penalty
 
-            # Update the state of unmatched track by its PSO global best
+            # The PSO global best particle of this unmatched track
             try:
                 global_best = best_particles4targets[unmatched_set]['position']
                 pso_state = np.array(global_best[:4], dtype=int)
             except:
+                # Uniquely happen if the size of bounding box is zero after state_bounded()
+                # But, it now will not happen since state_bounded() now returns non-zero bounding box 
                 pso_state = targets[unmatched_set]
                 print("Global best error occured with target ID", unmatched_target_ID)
                 pass
@@ -1450,10 +1454,11 @@ class GenTrack:
             recovery_flag = False
             bounded_max = False
             warn_vel_prev = velocities[unmatched_set][:2]
+            norm_warn_vel = np.linalg.norm(warn_vel_prev)
             warn_pos_prev = targets[unmatched_set][:2]
             predicted_state = np.copy(targets[unmatched_set])
-            min_vel = 0.005 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)
-            if np.linalg.norm(warn_vel_prev) > min_vel:
+            min_vel = 0.005 * np.sqrt(predicted_state[2]**2 + predicted_state[3]**2)
+            if norm_warn_vel > min_vel:
                 predicted_state[:2] = warn_pos_prev + warn_vel_prev
 
             # Social contributions to update warn track state
@@ -1468,15 +1473,13 @@ class GenTrack:
                 neighbor_center = np.median(neighbor_centers, axis=0)
                 mean_neighbor_vel = np.median(neighbor_vels, axis=0)
                 norm_neighbor_vel = np.linalg.norm(mean_neighbor_vel)
-                if norm_neighbor_vel > 0.1*min_vel:
-                    norm_warn_vel = np.linalg.norm(warn_vel_prev)
+                # Recovery is uniquely activated once the warn track having the strong-track neighbours
+                recovery_flag = True
+                if norm_neighbor_vel > 1e-3: 
                     cos_sim = 0.0
                     if norm_warn_vel > 1e-3:
                         cos_sim = np.dot(warn_vel_prev, mean_neighbor_vel) / (norm_warn_vel * norm_neighbor_vel)
                     
-                    # Recovery is uniquely activated once the warn track having the dynamic strong-track neighbours
-                    recovery_flag = True
-
                     # The warn track is moving together with its neighbours, in the same moving direction
                     if cos_sim > 0.75:
                         neighbor_pre_centers = np.array([previous_targets[idx][:2] for idx in strong_neighbors])
@@ -1484,6 +1487,11 @@ class GenTrack:
                         prev_delta_pos = np.median(neighbor_pre_centers, axis=0) - warn_prev_center
                         predicted_state[:2]  = neighbor_center - prev_delta_pos
                         #predicted_state[:2] = warn_pos_prev + mean_neighbor_vel
+                    elif cos_sim < -0.5 and norm_warn_vel < 2*min_vel:
+                        # This condition is used since the bounding boxes of detections fluctuate quite big 
+                        ##### => A noise rejection is encouraged to make the tracks more stable. 
+                        track_classes[unmatched_set] = 1
+                        continue
                     else:
                         delta_pos = warn_pos_prev - neighbor_center
                         perp_dir = np.array([-delta_pos[1], delta_pos[0]])
@@ -1494,21 +1502,23 @@ class GenTrack:
                             perp_dir = - perp_dir
                         
                         # The force should depend on the current velocity and the distance from warn track to occluder
-                        if targets[unmatched_set][1] / h_f < 0.1 or targets[unmatched_set][1] / h_f > 0.9 or targets[unmatched_set][0] / w_f < 0.1 or targets[unmatched_set][0] / w_f > 0.9:
+                        # push_gain will be adaptively adjusted based on the current size of bounding box of each unmatched track 
+                        if targets[unmatched_set][1] / h_f < 0.05 or targets[unmatched_set][1] / h_f > 0.95 or targets[unmatched_set][0] / w_f < 0.05 or targets[unmatched_set][0] / w_f > 0.95:
                             # (Optional) Push stronger in entrance areas 
-                            radius = 0.3 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2) 
+                            push_gain = 0.15 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2) 
                         else:
-                            radius = 0.15 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2) 
+                            push_gain = 0.1 * np.sqrt(targets[unmatched_set][2]**2 + targets[unmatched_set][3]**2)  
 
                         if norm_perp > 1e-3:
-                            push_factor = norm_warn_vel * radius / norm_perp
                             perp_dir /= norm_perp
+                            push_vel = push_gain * norm_warn_vel * perp_dir / norm_perp
                         else:
-                            push_factor = norm_warn_vel * radius
+                            # This case will likely never happen since neighours and warn track cannot be coincide 
+                            push_vel = push_gain * norm_warn_vel * perp_dir
 
-                        new_vel = warn_vel_prev + push_factor * perp_dir
+                        new_vel = warn_vel_prev + push_vel
                         predicted_state[:2] = warn_pos_prev + new_vel
-                        pso_trust = 0.2
+                        pso_trust = 0.15
                         predicted_state = pso_trust * pso_state + (1.0 - pso_trust) * predicted_state
 
             targets[unmatched_set] = predicted_state
@@ -1603,7 +1613,7 @@ class GenTrack:
             updated_velocities[i] = trend_vel
 
         # (Additional) Plus A Low Pass Filter
-        trend_gain = 0.8
+        trend_gain = 0.5
         updated_velocities[:len(velocities)] = trend_gain * updated_velocities[:len(velocities)] + (1.0 - trend_gain) * velocities    
 
         #print("tracks_lost_count:", tracks_lost_count)
