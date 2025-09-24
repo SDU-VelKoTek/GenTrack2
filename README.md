@@ -13,7 +13,7 @@ The updated version of GenTrack, for ICRA2026 submission
 
 ### [Figure 3] ATA-IDF1-HOTA comparisons of trackers on human tracking :
 <p align="center">
-  <img src="results/Figure3.jpg" alt="Result3" />
+  <img src="results/Figure3.png" alt="Result3" />
 </p>
 
 ### [Figure 4] Examples of target interactions during multi-object tracking :
