@@ -1488,9 +1488,9 @@ class GenTrack:
                         predicted_state[:2]  = neighbor_center - prev_delta_pos
                         #predicted_state[:2] = warn_pos_prev + mean_neighbor_vel
                     elif cos_sim < -0.5 and norm_warn_vel < 2*min_vel:
-                        # This condition is used since the bounding boxes of detections fluctuate quite big 
-                        # => Only using the velocity threshold cannot be applicable for all the cases 
+                        # This condition is used since the bounding boxes of detections fluctuate quite big => Only using the velocity threshold cannot be applicable for all the cases 
                         ##### For the future work, a noise rejection is encouraged to help the tracks more stable under a wider range of detection noises. 
+                        tracks_lost_count[unmatched_target_ID] += 1e-6
                         track_classes[unmatched_set] = 1
                         continue
                     else:
