@@ -1,5 +1,7 @@
-The updated version of GenTrack, for ICRA2026 submission
+### A Hybrid Approach for Visual Multi-Object Tracking
 
+This repository provides an updated version of our GenTrack, which emphasizes on occlusions and smooth trajectories. Here, a new scheme for updating weak tracks is proposed. Besides, a velocity regression is conducted to deal with noises during tracking.
+This updated version provides a better performance in compasiron with the first GenTrack. 
 
 ### [Figure 1] Overview of the proposed method pipeline :
 <p align="center">
