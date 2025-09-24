@@ -1489,7 +1489,8 @@ class GenTrack:
                         #predicted_state[:2] = warn_pos_prev + mean_neighbor_vel
                     elif cos_sim < -0.5 and norm_warn_vel < 2*min_vel:
                         # This condition is used since the bounding boxes of detections fluctuate quite big 
-                        ##### => A noise rejection is encouraged to make the tracks more stable. 
+                        # => Only using the velocity threshold cannot be applicable for all the cases 
+                        ##### For the future work, a noise rejection is encouraged to help the tracks more stable under a wider range of detection noises. 
                         track_classes[unmatched_set] = 1
                         continue
                     else:
