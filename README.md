@@ -5,3 +5,18 @@ The updated version of GenTrack, for ICRA2026 submission
 <p align="center">
   <img src="results/Figure1.jpg" alt="Result1" />
 </p>
+
+### [Figure 2] An illustration of visual human tracking, with particle visualization :
+<p align="center">
+  <img src="results/Figure2.jpg" alt="Result2" />
+</p>
+
+### [Figure 3] ATA-IDF1-HOTA comparisons of trackers on human tracking :
+<p align="center">
+  <img src="results/Figure3.jpg" alt="Result3" />
+</p>
+
+### [Figure 4] Examples of target interactions during multi-object tracking :
+<p align="center">
+  <img src="results/Figure4.jpg" alt="Result4" />
+</p>
