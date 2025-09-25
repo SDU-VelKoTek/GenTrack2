@@ -1,12 +1,11 @@
 <h1>A Hybrid Approach for Visual Multi-Object Tracking</h1>
 
-**This repository provides a source-code reference implementation of an updated version of our GenTrack, with the emphasis on occlusions and smooth trajectories. Here, a new scheme for updating weak tracks is proposed. Besides, a velocity regression is conducted to deal with noises during tracking.**
+**This repository provides a source-code reference implementation of an improved version of our GenTrack, with concentrations on handling occlusions and smooth trajectories. Here, a new scheme for updating weak tracks is proposed. Besides, a velocity regression is conducted to deal with noises during tracking.**
 
-This work concentrates on GenTrack Super. Although GenTrack Simple and Strengthen were updated in comparison with their previous versions, they can be optimized more to work better.
+Same as its previous version, the source-code includes three variants - GenTrack Simple, Strengthen, and Super - facilitating flexible reimplementation at different levels of complexity. However, this work concentrates on the optimization of GenTrack Super. Although a velocity regression was added to GenTrack Simple and Strengthen, they can be further optimized to adapt applciations better. Besides, the source-code in this repository is mainly for debugging and re-development. To customize trackers with your own detector, you can refer the framework in our [MooTrack360](https://github.com/SDU-VelKoTek/MOOTrack360.git) 
 
 This updated version provides a better performance in compasiron with the first version of GenTrack. To under more clearly about the philosophy of our GenTrack, please visit [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related publication and source-code.    
 
-Same as [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), the source-code in this repository is mainly for debugging and re-development. To customize trackers with your own detector, you can refer the framework in our [MooTrack360](https://github.com/SDU-VelKoTek/MOOTrack360.git) 
 
 [_Please cite our paper if you are using this package for your work. It is recommended to read README.md carefully before you start re-implement and re-develop_]: Please check out our paper for more details: 
 
