@@ -8,6 +8,10 @@ This updated version provides a better performance in compasiron with the first 
 
 Same as [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), the source-code in this repository is mainly for debugging and re-development. To customize trackers with your own detector, you can refer the framework in our [MooTrack360](https://github.com/SDU-VelKoTek/MOOTrack360.git) 
 
+[_Please cite our paper if you are using this package for your work. It is recommended to read README.md carefully before you start re-implement and re-develop_]: Please check out our paper for more details: 
+
+**_Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "A Hybrid Approach for Visual Multi-Object Tracking," IEEE International Conference on Robotics and Automation (ICRA 2026), 2026_.**  
+
 ### Demo Video
 A visualization of human tracking can be found in this link: [Demo Video](https://youtu.be/8y8KOyh6oLM)
 
