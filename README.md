@@ -7,7 +7,7 @@
 - This updated version provides a better performance in compasiron with its former. To understand more clearly about the philosophy of our GenTrack (for multi-object tracking in general), please visit our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related publication, source-code as well as the detailed guidelines for re-implementations and re-comparisons with other trackers. In that repository, we provided source-code for GenTrack, datasets for evaluations, and baseline implementations (with source-code) of 7 other trackers. The framework and all directories in the source-code are already configured to be independent in the location of the package. For re-implementations and re-comparisons, you can simply git (or download) the package to anywhere (in your PC, Ubuntu or Windows) and run testers as presented in GenTrack repository.      
 
 
-[_Please cite our paper if you are using this package for your work. It is recommended to read README.md carefully before you start re-implement and re-develop_]: Please check out our paper for more details: 
+[_Please cite our paper if you are using this package for your work. It is recommended to read README.md carefully before you start re-implement and re-develop_]: Please check out our paper for more details of the work in this repository: 
 
 **_Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "A Hybrid Approach for Visual Multi-Object Tracking," IEEE International Conference on Robotics and Automation (ICRA 2026), 2026_.**  
 
@@ -15,7 +15,9 @@
 A visualization of human tracking can be found in this link: [Demo Video](https://youtu.be/8y8KOyh6oLM)
 
 ### Re-implement this version:
-To re-implement this version and re-compare with other trackers, you can simply replace "genTrack.py" in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) by the file in folder "src" of this repository. Then, run as in the guidelines in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git).  
+- To re-implement this version, you can git (or download) package in our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), then simply replace the file "src/genTrack.py" by the file in this repository, then run "src/trackerComparisons.py" (with _tracker = "Super") as in the guidelines.
+- To debug the velocity of the object, you just need to copy "src/velDebug.py" together, and enable 3 related lines in updated genTrack.py.   
+- To re-compare with other trackers, you just do in the same way as described in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git).
 
 ### [Figure 1] Overview of the proposed method pipeline :
 <p align="center">
