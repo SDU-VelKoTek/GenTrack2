@@ -4,7 +4,7 @@
 
 - Same as its previous version, the source-code includes three variants - GenTrack Simple, Strengthen, and Super - facilitating flexible reimplementation at different levels of complexity. However, this work concentrates on the optimization of GenTrack Super. Although a velocity regression was added to GenTrack Simple and Strengthen, they can be further optimized to adapt applciations better. Besides, the source-code in this repository is mainly for debugging and re-development. To customize trackers with your own detector, you can refer the framework in our [MooTrack360](https://github.com/SDU-VelKoTek/MOOTrack360.git) 
 
-- This updated version provides a better performance in compasiron with its former. To under more clearly about the philosophy of our GenTrack, please visit our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related publication, source-code as well as the detailed guidelines for re-implementations and re-comparisons with other trackers.    
+- This updated version provides a better performance in compasiron with its former. To under more clearly about the philosophy of our GenTrack, please visit our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related publication, source-code as well as the detailed guidelines for re-implementations and re-comparisons with other trackers. We provided source-code for GenTrack, datasets, and baseline implementations of 7 other trackers. All directories in the source-code are already configured to be independent in the location of the package. You can simply git (or download) the package to anywhere (in your PC, Ubuntu or Windows), and run testers.      
 
 
 [_Please cite our paper if you are using this package for your work. It is recommended to read README.md carefully before you start re-implement and re-develop_]: Please check out our paper for more details: 
@@ -14,10 +14,8 @@
 ### Demo Video
 A visualization of human tracking can be found in this link: [Demo Video](https://youtu.be/8y8KOyh6oLM)
 
-### Implementation:
+### Re-implement this version:
 To re-implement this version and re-compare with other trackers, you can simply replace "genTrack.py" in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) by the file in folder "src" of this repository. Then, run as in the guidelines in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git).  
-
-The package in GenTrack is configured to work 
 
 ### [Figure 1] Overview of the proposed method pipeline :
 <p align="center">
