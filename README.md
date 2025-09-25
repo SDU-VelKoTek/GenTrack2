@@ -18,6 +18,8 @@ A visualization of human tracking can be found in this link: [Demo Video](https:
 ### Implementation:
 To re-implement this version and re-compare with other trackers, you can simply replace "genTrack.py" in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) by the file in folder "src" of this repository. Then, run as in the guidelines in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git).  
 
+The package in GenTrack is configured to work 
+
 ### [Figure 1] Overview of the proposed method pipeline :
 <p align="center">
   <img src="results/Figure1.jpg" alt="Result1" />
