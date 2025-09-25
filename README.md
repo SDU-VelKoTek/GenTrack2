@@ -17,7 +17,7 @@ A visualization of human tracking can be found in this link: [Demo Video](https:
 ### Re-implement this version:
 - To re-implement this version, you can git (or download) package in our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), then simply replace the file "src/genTrack.py" by the file in this repository, then run "src/trackerComparisons.py" (with _tracker = "Super") as in the guidelines.
 - To debug the velocity of the object, you just need to copy "src/velDebug.py" together, and enable 3 related lines in updated genTrack.py.   
-- To re-compare with other trackers, you just do in the same way as described in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git).
+- To re-compare with other trackers, you just do in the same way as described in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), by changing values of _tracker in "src/trackerComparisons.py" and run.
 
 ### [Figure 1] Overview of the proposed method pipeline :
 <p align="center">
