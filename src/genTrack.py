@@ -327,6 +327,7 @@ class GenTrack:
         #similarity = self.HoG_compare(prev_box, prev_frame, current_box, current_frame)
         # Combine fitness score: HoG similarity - motion consistency penalty
         #fitness_score = similarity - lambda_motion * motion_score
+        
         motion_cost = motion_bounded / max_dist
         motion_fitness = 1.0 - motion_cost
         similarity_fitness = self.HoG_compare(prev_box, prev_frame, current_box, current_frame)
@@ -1488,7 +1489,9 @@ class GenTrack:
                         predicted_state[:2]  = neighbor_center - prev_delta_pos
                         #predicted_state[:2] = warn_pos_prev + mean_neighbor_vel
                     elif cos_sim < -0.5 and norm_warn_vel < 2*min_vel:
-                        # This condition is used since the bounding boxes of detections fluctuate quite big => Only using the velocity threshold cannot be applicable for all the cases 
+                        ##### This condition is optional, based on the detection noises
+                        ##### The bounding boxes of used detections fluctuate (backward and forward) quite big 
+                        ##### Only using the velocity threshold (min_vel) cannot be applicable for all the cases, so this condition is used. 
                         ##### For the future work, a noise rejection is encouraged to help the tracks more stable under a wider range of detection noises. 
                         tracks_lost_count[unmatched_target_ID] += 1e-6
                         track_classes[unmatched_set] = 1
@@ -1690,3 +1693,4 @@ class GenTrack:
         warn_tracks_visualization(frame_viz, self.tracks_lost_count, self.targets, self.track_ids, DIMS)
 
         return self.targets, self.track_ids, self.track_classes, frame_viz
+
