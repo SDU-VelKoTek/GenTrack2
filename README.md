@@ -9,7 +9,8 @@
 
 [_Please cite our paper if you are using this package for your work. It is recommended to read README.md carefully before you start re-implement and re-develop_]: Please check out our paper for more details of the work in this repository: 
 
-**_Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "A Hybrid Approach for Visual Multi-Object Tracking," IEEE International Conference on Robotics and Automation (ICRA 2026), 2026_.**  
+**_Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "A Hybrid Approach for Visual Multi-Object Tracking," arXiv preprint arXiv:2510.24410, 2025_.**. Available at: [GenTrack2 Paper](
+https://doi.org/10.48550/arXiv.2510.24410)  
 
 ### Demo Video
 A visualization of human tracking can be found in this link: [Demo Video](https://youtu.be/8y8KOyh6oLM)
