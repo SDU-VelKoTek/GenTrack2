@@ -21,6 +21,9 @@ A visualization of human tracking can be found in this link: [Demo Video](https:
 - To debug the velocity of the object, you just need to copy "src/velDebug.py" together, and enable 3 related lines in updated genTrack.py.   
 - To re-compare with other trackers, you just do in the same way as described in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), by changing values of _tracker in "src/trackerComparisons.py" and run.
 
+### Notes:
+- You can develop a better appearance similarity (than a standard HoG feature extraction) to obtain better tracking performances of Strengthen and Super variants.
+
 ### [Figure 1] Overview of the proposed method pipeline :
 <p align="center">
   <img src="results/Figure1.jpg" alt="Result1" />
