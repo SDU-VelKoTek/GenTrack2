@@ -23,6 +23,7 @@ A visualization of human tracking can be found in this link: [Demo Video](https:
 
 ### Notes:
 - You can develop a better appearance similarity (than a standard HoG feature extraction) to obtain better tracking performances of Strengthen and Super variants.
+- You should pay attention to the parameter "DETECTION_THRESH", and make it suitable to your detector.
 
 ### [Figure 1] Overview of the proposed method pipeline :
 <p align="center">
