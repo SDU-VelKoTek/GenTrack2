@@ -8,7 +8,7 @@
 
 - GenTrack and GenTrack2 versions are readable, mainly for debugging, but high latencies. You can check-out our [GenTrack3](https://github.com/SDU-VelKoTek/GenTrack3.git), which provides another approach to reach closer to real-time executions, but source-code will be more complex.      
 
-[_Please cite our paper if you are using this package for your work. It is recommended to read README.md carefully before you start re-implement and re-develop_]: Please check out our paper for more details of the work in this repository: 
+[_Please cite our papers if you are using this package for your work. It is recommended to read README.md carefully before you start re-implement and re-develop_]: Please check out our paper for more details of the work in this repository: 
 
 **_Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "A Hybrid Approach for Visual Multi-Object Tracking," arXiv preprint arXiv:2510.24410, 2025_.**. Available at: [GenTrack2 Paper](
 https://doi.org/10.48550/arXiv.2510.24410)  
