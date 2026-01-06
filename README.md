@@ -23,7 +23,7 @@ A visualization of human tracking can be found in this link: [Demo Video](https:
 
 ### Notes:
 - You can develop a better appearance similarity (than a standard HoG feature extraction) to obtain better tracking performances of Strengthen and Super variants.
-- With this version, you should pay attention to the parameter "DETECTION_THRESH", and make it suitable to your detector.
+- With this version, you should pay attention to the parameter "DETECTION_THRESH", and make it suitable to your detector. Please check out genTrackTentative.py in our GenTrack3 to handle detection noises better.
 
 ### [Figure 1] Overview of the proposed method pipeline :
 <p align="center">
