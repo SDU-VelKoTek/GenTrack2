@@ -1,4 +1,4 @@
-<h1>GenTrack2: An Improved Hybrid Approach for Visual Multi-Object Tracking</h1>
+<h1>GenTrack2: An Improved Hybrid Approach for Multi-Object Tracking</h1>
 
 **This repository provides a source-code reference implementation of an improved version of our GenTrack, with concentrations on handling occlusions and smooth trajectories. Here, a new scheme for updating weak tracks is proposed. Besides, a velocity regression is conducted to deal with noises during tracking.**
 
@@ -10,7 +10,7 @@
 
 [_Please cite our papers if you are using this package for your work. It is recommended to read README.md carefully before you start re-implement and re-develop_]: Please check out our paper for more details of the work in this repository: 
 
-**_Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "GenTrack2: An Improved Hybrid Approach for Visual Multi-Object Tracking," arXiv:2510.24410, 2025_**. Available at: [GenTrack2 Paper](
+**_Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "GenTrack2: An Improved Hybrid Approach for Multi-Object Tracking," arXiv:2510.24410, 2025_**. Available at: [GenTrack2 Paper](
 https://doi.org/10.48550/arXiv.2510.24410)  
 
 ### Demo Video
