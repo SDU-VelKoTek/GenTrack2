@@ -1,5 +1,5 @@
 '''
-A Hybrid Approach for Visual Multi-Object Tracking
+GenTrack2: An Improved Hybrid Approach for Multi-Object Tracking
 Maintenance: Toan Van Nguyen, email: toanvn@mmmi.sdu.dk
 '''
 
@@ -74,3 +74,4 @@ class VelocityOnlinePlot:
             self.axs[i].set_ylim(vmin - 1, vmax + 1)
 
         plt.pause(0.01)
+
