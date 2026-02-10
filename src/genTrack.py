@@ -1,5 +1,5 @@
 '''
-A Hybrid Approach for Visual Multi-Object Tracking
+GenTrack2: An Improved Hybrid Approach for Multi-Object Tracking
 Maintenance: Toan Van Nguyen, email: toanvn@mmmi.sdu.dk
 '''
 
@@ -1693,4 +1693,5 @@ class GenTrack:
         warn_tracks_visualization(frame_viz, self.tracks_lost_count, self.targets, self.track_ids, DIMS)
 
         return self.targets, self.track_ids, self.track_classes, frame_viz
+
 
