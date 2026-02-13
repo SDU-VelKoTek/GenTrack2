@@ -22,6 +22,7 @@ A visualization of human tracking can be found in this link: [GenTrack2 Demo Vid
 - Before debugging and re-implementing trackers, please noted to check definitions of their states and ground truth since GenTrack states are in different formats. You can fast check out in "trackersComparisons.py".  State of a target in GenTrack is defined as [_u, v, w, h_] with (_u,v_) is the center, and width _w_ and height _h_ of its bounding box. And, the detection bounding box should be inputted in the same format. 
 - You can develop a better appearance similarity (than a standard HoG feature extraction) to obtain better tracking performances of Strengthen and Super variants.
 - With this version, you should pay attention to the parameter "DETECTION_THRESH", and make it suitable to your detector. Please check out genTrackTentative.py in our GenTrack3 to handle detection noises better.
+- You can do totally same as in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) to evaluate GenTrack2 on [MOT17](https://motchallenge.net/data/MOT17/) and [MooTrack360](https://zenodo.org/records/15470268).
 
 ### [Figure 1] Overview of the proposed method pipeline :
 <p align="center">
