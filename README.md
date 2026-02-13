@@ -2,16 +2,13 @@
 
 **This repository provides a source-code reference implementation of an improved version of our GenTrack, with concentrations on handling occlusions and smooth trajectories. Here, a new scheme for updating weak tracks is proposed. Besides, a velocity regression is conducted to deal with noises during tracking.**
 
+_For more details of the work in this repository, please check out our papers (provided in the end). It is recommended to read README.md carefully before you start re-implement and re-develop:_
+
 - Same as its previous version, the source-code includes three variants - GenTrack Simple, Strengthen, and Super - facilitating flexible reimplementation at different levels of complexity. However, this work concentrates on the optimization of GenTrack Super. Although a velocity regression was added to GenTrack Simple and Strengthen, they can be further optimized to adapt applications better. Besides, the source-code in this repository is mainly for debugging and re-development. To customize trackers with your own detector, you can refer the framework in our [MooTrack360](https://zenodo.org/records/15470268) 
 
 - This updated version provides a better performance in compasiron with its former. To understand more clearly about the philosophy of our GenTrack (for multi-object tracking in general), please visit our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related publication, source-code as well as the detailed guidelines for re-implementations and re-comparisons with other trackers. In that repository, we provided source-code for GenTrack, datasets for evaluations, and baseline implementations (with source-code) of 7 other trackers. The framework and all directories in the source-code are already configured to be independent in the location of the package. For re-implementations and re-comparisons, you can simply git (or download) the package to anywhere (in your PC, Ubuntu or Windows) and run testers as presented in GenTrack repository.
 
 - GenTrack and GenTrack2 versions are readable, mainly for debugging, but high latencies. You can check-out our [GenTrack3](https://github.com/SDU-VelKoTek/GenTrack3.git), which provides another approach to reach closer to real-time executions, but source-code will be more complex. GenTrack3 also provides a clustering-based tracklet-detection association, and one more "tentative" version to handle detection noise better.       
-
-[_Please cite our papers if you are using this package for your work. It is recommended to read README.md carefully before you start re-implement and re-develop_]: Please check out our paper for more details of the work in this repository: 
-
-**_Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "GenTrack2: An Improved Hybrid Approach for Multi-Object Tracking," arXiv:2510.24410, 2025_**. Available at: [GenTrack2 Paper](
-https://doi.org/10.48550/arXiv.2510.24410)  
 
 ### Demo Video
 A visualization of human tracking can be found in this link: [GenTrack2 Demo Video](https://youtu.be/8y8KOyh6oLM)
@@ -45,3 +42,17 @@ A visualization of human tracking can be found in this link: [GenTrack2 Demo Vid
 <p align="center">
   <img src="results/Figure4.jpg" alt="Result4" />
 </p>
+
+<h1>Publications</h1>
+
+_[Please cite our papers if you are using this package for your work]_
+
+**_Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "GenTrack2: An Improved Hybrid Approach for Multi-Object Tracking," arXiv:2510.24410, 2025_**. Available at: [GenTrack2 Paper](
+https://doi.org/10.48550/arXiv.2510.24410)  
+
+### See Also:
+
+**_Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "GenTrack: A New Generation of Multi-Object Tracking," arXiv:2510.24399, 2025_**. Available at: [GenTrack Paper](
+https://doi.org/10.48550/arXiv.2510.24399)  
+
+**_Toan Van Nguyen, Rasmus G. K. Christiansen, Dirk Kraft, Leon Bodenhagen, "GenTrack3: An Online Multi-Object Tracker with Temporal and Scalable Numbers of Targets," 2025_**. Available at: [**Add link here**]
