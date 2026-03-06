@@ -58,4 +58,4 @@ https://doi.org/10.48550/arXiv.2510.24399)]
 
 [3] Toan Van Nguyen, Rasmus G. K. Christiansen, Dirk Kraft, Leon Bodenhagen, "_GenTrack3: An Online Multi-Object Tracker with Temporal and Scalable Numbers of Targets_," 2026. _Available at_: [**Coming soon**]
 
-[4] Toan Van Nguyen, Rasmus G. K. Christiansen, Dirk Kraft, Leon Bodenhagen, "_ODA: Simple and Appearance-Agnostic Online Data Association for Multi-Object Tracking_," 2026. _Available at_: [**Coming soon**]
+[4] Toan Van Nguyen, Rasmus G. K. Christiansen, Dirk Kraft, Leon Bodenhagen, "_SODA: Simple and Appearance-Agnostic Online Data Association for Multi-Object Tracking_," 2026. _Available at_: [**Coming soon**]
