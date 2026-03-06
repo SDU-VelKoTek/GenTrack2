@@ -48,14 +48,14 @@ A visualization of human tracking can be found in this link: [GenTrack2 Demo Vid
 
 _[Please cite our papers if you are using this package for your work]_
 
-Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "_GenTrack2: An Improved Hybrid Approach for Multi-Object Tracking_," arXiv:2510.24410, 2025. _Available at_: [[GenTrack2 Paper](
+[1] Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "_GenTrack2: An Improved Hybrid Approach for Multi-Object Tracking_," arXiv:2510.24410, 2025. _Available at_: [[GenTrack2 Paper](
 https://doi.org/10.48550/arXiv.2510.24410)]  
 
 ### See Also:
 
-Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "_GenTrack: A New Generation of Multi-Object Tracking_," arXiv:2510.24399, 2025. _Available at_: [[GenTrack Paper](
+[2] Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "_GenTrack: A New Generation of Multi-Object Tracking_," arXiv:2510.24399, 2025. _Available at_: [[GenTrack Paper](
 https://doi.org/10.48550/arXiv.2510.24399)]  
 
-Toan Van Nguyen, Rasmus G. K. Christiansen, Dirk Kraft, Leon Bodenhagen, "_GenTrack3: An Online Multi-Object Tracker with Temporal and Scalable Numbers of Targets_," 2026. _Available at_: [**Coming soon**]
+[3] Toan Van Nguyen, Rasmus G. K. Christiansen, Dirk Kraft, Leon Bodenhagen, "_GenTrack3: An Online Multi-Object Tracker with Temporal and Scalable Numbers of Targets_," 2026. _Available at_: [**Coming soon**]
 
-Toan Van Nguyen, Rasmus G. K. Christiansen, Dirk Kraft, Leon Bodenhagen, "_SODA: Simple Online Data Association for Efficient and Appearance-Agnostic Multi-Object Tracking_," 2026. _Available at_: [**Coming soon**]
+[4] Toan Van Nguyen, Rasmus G. K. Christiansen, Dirk Kraft, Leon Bodenhagen, "_ODA: Simple and Appearance-Agnostic Online Data Association for Multi-Object Tracking_," 2026. _Available at_: [**Coming soon**]
