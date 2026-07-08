@@ -2,11 +2,11 @@
 
 **This repository provides a source-code reference implementation of an improved version of our GenTrack, with concentrations on handling occlusions and smooth trajectories. Here, a new scheme for updating weak tracks is proposed. Besides, a velocity regression is conducted to deal with noises during tracking.**
 
-_For more details of the work in this repository, please check out our papers (provided in the end). It is recommended to read README.md carefully before you start re-implement and re-develop:_
+_For more details of the work in this repository, please check out our documents (provided in the end). It is recommended to read README.md carefully before you start re-implement and re-develop:_
 
 - Same as its previous version, the source-code includes three variants - GenTrack Simple, Strengthen, and Super - facilitating flexible reimplementation at different levels of complexity. However, this work concentrates on the optimization of GenTrack Super. Although a velocity regression was added to GenTrack Simple and Strengthen, they can be further optimized to adapt applications better. Besides, the source-code in this repository is mainly for debugging and re-development. 
 
-- This updated version provides a better performance in compasiron with its former. To understand more clearly about the philosophy of our GenTrack, please visit our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related publication, source-code as well as the detailed guidelines for re-implementations and re-comparisons with other trackers. In that repository, we provided source-code for GenTrack, datasets for evaluations, and baseline implementations (with source-code) of other trackers. The framework and all directories in the source-code are already configured to be independent in the location of the package. For re-implementations and re-comparisons, you can simply git (or download) the package to anywhere (in your PC, Ubuntu or Windows) and run testers as presented in GenTrack repository.
+- This updated version provides a better performance in compasiron with its former. To understand more clearly about the philosophy of our GenTrack, please visit our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related documentations, source-code as well as the detailed guidelines for re-implementations and re-comparisons with other trackers. In that repository, we provided source-code for GenTrack, datasets for evaluations, and baseline implementations (with source-code) of other trackers. The framework and all directories in the source-code are already configured to be independent in the location of the package. For re-implementations and re-comparisons, you can simply git (or download) the package to anywhere (in your PC, Ubuntu or Windows) and run testers as presented in GenTrack repository.
 
 - GenTrack and GenTrack2 providing scalar versions which are readable, mainly for debugging, but high latencies. You can check-out our [GenTrack3](https://github.com/SDU-VelKoTek/GenTrack3.git), which provides alternative approaches, including variant reaching real-time executions, but source-code will be more complex. GenTrack3 also provides a clustering-based tracklet-detection association, "tentative" version to handle track initiation, and a reference implementation guiding how to switch appearance representation between HoG descriptors and other appearance representation (such as DINO).       
 
@@ -46,14 +46,14 @@ A visualization of human tracking can be found in this link: [GenTrack2 Demo Vid
 
 <h1>Publications</h1>
 
-_[Please cite our papers if you are using this package for your work]_
+_[Please cite our publications if you are using this package for your work]_
 
-[1] Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "_GenTrack2: An Improved Hybrid Approach for Multi-Object Tracking_," arXiv:2510.24410, 2025. _Available at_: [[GenTrack2 Paper](
+[1] Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "_GenTrack2: An Improved Hybrid Approach for Multi-Object Tracking_," arXiv:2510.24410, 2025. _Available at_: [[GenTrack2 Preprint](
 https://doi.org/10.48550/arXiv.2510.24410)]  
 
 ### See Also:
 
-[2] Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "_GenTrack: A New Generation of Multi-Object Tracking_," arXiv:2510.24399, 2025. _Available at_: [[GenTrack Paper](
+[2] Toan Van Nguyen, Rasmus Gjerlund K.Christiansen, Leon Bodenhagen, and Dirk Kraft, "_GenTrack: A New Generation of Multi-Object Tracking_," arXiv:2510.24399, 2025. _Available at_: [[GenTrack Preprint](
 https://doi.org/10.48550/arXiv.2510.24399)]  
 
 [3] Toan Van Nguyen, Rasmus G. K. Christiansen, Dirk Kraft, Leon Bodenhagen, "_GenTrack3: An Online Multi-Object Tracker with Temporal and Scalable Numbers of Targets_," 2026. _Available at_: [**Coming soon**]
