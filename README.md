@@ -60,4 +60,4 @@ https://doi.org/10.48550/arXiv.2510.24399)]
 
 [4] Toan Van Nguyen, Rasmus Gjerlund K. Christiansen, Dirk Kraft, and Leon Bodenhagen, "_SODA: Simple and Online Data Association for Efficient Multi-Object Tracking_," 2026. _Available at_: [[SODA Source-code](https://github.com/SDU-VelKoTek/SODA)]
 
-[5] Rasmus Gjerlund K. Christiansen, Toan Van Nguyen, Leon Bodenhagen, Dirk Kraft, "_AutoMOTEvaluation_," 2026. _Available at_: [[AutoMOT Source-code](https://github.com/SDU-VelKoTek/AutoMOTEvaluation)]
+[5] Rasmus Gjerlund K. Christiansen, Toan Van Nguyen, Leon Bodenhagen, and Dirk Kraft, "_AutoMOTEvaluation_," 2026. _Available at_: [[AutoMOT Source-code](https://github.com/SDU-VelKoTek/AutoMOTEvaluation)]
