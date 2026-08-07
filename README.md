@@ -10,6 +10,8 @@ _For more details of the work in this repository, please check out our documents
 
 - GenTrack and GenTrack2 providing scalar versions which are readable, mainly for debugging, but high latencies. You can check-out our [GenTrack3](https://github.com/SDU-VelKoTek/GenTrack3.git), which provides alternative approaches, including variant reaching real-time executions, but source-code will be more complex. GenTrack3 also provides a clustering-based tracklet-detection association, "tentative" version to handle track initiation, and a reference implementation guiding how to switch appearance representation between HoG descriptors and other appearance representation (such as DINO).
 
+- The latest implementation of GenTrack is provided in [SODA](https://github.com/SDU-VelKoTek/SODA), where the states of input and output of GenTrack are standardized same as other online trackers (like SORT, ByteTrack, etc.) with better configurations to adapt real-world applications. This SODA repository also provides some KFC-SODA trackers, and a lightweight tracking evaluation using detections saved in text files. For an auto MOT evaluation in a fully online manner, like the way of camera live-stream tracking, with broader options, you can visit our [AutoMOTEvaluation](https://github.com/SDU-VelKoTek/AutoMOTEvaluation). 
+
 - **An overview of GenTrack family (the description of development phases/versions) is now available at [GenTrack Family](https://github.com/SDU-VelKoTek/GenTrackFamily).**       
 
 ### Demo Video
