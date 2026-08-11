@@ -4,6 +4,8 @@
 
 _For more details of the work in this repository, please check out our documents (provided in the end). It is recommended to read README.md carefully before you start re-implement and re-develop:_
 
+- **An overview of GenTrack family (the description of development phases/versions) is available at [GenTrack Family](https://github.com/SDU-VelKoTek/GenTrackFamily). You are recommended to have a look into this repository before getting started.**
+
 - Same as its previous version, the source-code includes three variants - GenTrack Simple, Strengthen, and Super - facilitating flexible reimplementation at different levels of complexity. However, this work concentrates on the optimization of GenTrack Super. Although a velocity regression was added to GenTrack Simple and Strengthen, they can be further optimized to adapt applications better. Besides, the source-code in this repository is mainly for debugging and re-development. 
 
 - This updated version provides a better performance in compasiron with its former. To understand more clearly about the philosophy of our GenTrack, please visit our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related documentations, source-code as well as the detailed guidelines for re-implementations and re-comparisons with other trackers. In that repository, we provided source-code for GenTrack, datasets for evaluations, and baseline implementations (with source-code) of other trackers. The framework and all directories in the source-code are already configured to be independent in the location of the package. For re-implementations and re-comparisons, you can simply git (or download) the package to anywhere (in your PC, Ubuntu or Windows) and run testers as presented in GenTrack repository.
@@ -11,8 +13,7 @@ _For more details of the work in this repository, please check out our documents
 - GenTrack and GenTrack2 providing scalar versions which are readable, mainly for debugging, but high latencies. You can check-out our [GenTrack3](https://github.com/SDU-VelKoTek/GenTrack3.git), which provides alternative approaches, including variant reaching real-time executions, but source-code will be more complex. GenTrack3 also provides a clustering-based tracklet-detection association, "tentative" version to handle track initiation, and a reference implementation guiding how to switch appearance representation between HoG descriptors and other appearance representation (such as DINO).
 
 - The latest implementation of GenTrack is provided in [SODA](https://github.com/SDU-VelKoTek/SODA), where the states of input and output of GenTrack are standardized same as other online trackers (like SORT, ByteTrack, etc.) with better configurations to adapt real-world applications. This SODA repository also provides some KFC-SODA trackers, and a lightweight tracking evaluation using detections saved in text files. For an auto MOT evaluation in a fully online manner, like the way of camera live-stream tracking, with broader options, you can visit our [AutoMOTEvaluation](https://github.com/SDU-VelKoTek/AutoMOTEvaluation). 
-
-- **An overview of GenTrack family (the description of development phases/versions) is now available at [GenTrack Family](https://github.com/SDU-VelKoTek/GenTrackFamily).**       
+     
 
 ### Demo Video
 A visualization of human tracking can be found in this link: [GenTrack2 Demo Video](https://youtu.be/8y8KOyh6oLM)
