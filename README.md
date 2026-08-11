@@ -6,7 +6,7 @@ _For more details of the work in this repository, please check out our documents
 
 - **An overview of GenTrack family (the description of development phases/versions) is available at [GenTrack Family](https://github.com/SDU-VelKoTek/GenTrackFamily). You are recommended to have a look into this repository before getting started.**
 
-- Same as its previous version, the source-code includes three variants - GenTrack Simple, Strengthen, and Super - facilitating flexible reimplementation at different levels of complexity. However, this work concentrates on the optimization of GenTrack Super. Although a velocity regression was added to GenTrack Simple and Strengthen, they can be further optimized to adapt applications better. Besides, the source-code in this repository is mainly for debugging and re-development. 
+- Same as its previous version, the source-code in this repository includes three variants - GenTrack Simple, Strengthen, and Super - facilitating flexible reimplementation at different levels of complexity. However, this work concentrates on the optimization of GenTrack Super. Although a velocity regression was added to GenTrack Simple and Strengthen, they can be further optimized to adapt applications better. Besides, the source-code in this repository is mainly for debugging and re-development. 
 
 - This updated version provides a better performance in compasiron with its former. To understand more clearly about the philosophy of our GenTrack, please visit our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git) for related documentations, source-code as well as the detailed guidelines for re-implementations and re-comparisons with other trackers. In that repository, we provided source-code for GenTrack, datasets for evaluations, and baseline implementations (with source-code) of other trackers. The framework and all directories in the source-code are already configured to be independent in the location of the package. For re-implementations and re-comparisons, you can simply git (or download) the package to anywhere (in your PC, Ubuntu or Windows) and run testers as presented in GenTrack repository.
 
@@ -18,7 +18,7 @@ _For more details of the work in this repository, please check out our documents
 ### Demo Video
 A visualization of human tracking can be found in this link: [GenTrack2 Demo Video](https://youtu.be/8y8KOyh6oLM)
 
-### Re-implement this version:
+### Re-implement this GenTrack2 version:
 - To re-implement this version, you can git (or download) package in our [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), then simply replace the file "src/genTrack.py" by the file in this repository, then run "src/trackerComparisons.py" (with _tracker = "Super") as in the guidelines.
 - To debug the velocity of the object, you just need to copy "src/velDebug.py" together, and enable 3 related lines in updated genTrack.py.   
 - To re-compare with other trackers, you just do in the same way as described in [GenTrack](https://github.com/SDU-VelKoTek/GenTrack.git), by changing values of _tracker in "src/trackerComparisons.py" and run.
