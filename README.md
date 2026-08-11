@@ -4,7 +4,7 @@
 
 _For more details of the work in this repository, please check out our documents (provided in the end). It is recommended to read README.md carefully before you start re-implement and re-develop:_
 
-- **An overview of GenTrack family (the description of development phases/versions) is available at [GenTrack Family](https://github.com/SDU-VelKoTek/GenTrackFamily). You are recommended to have a look into this repository before getting started.**
+- **An overview of GenTrack family (the description of development phases/versions) is available at [GenTrack Family](https://github.com/SDU-VelKoTek/GenTrackFamily). You are recommended to have a look into the repository before getting started.**
 
 - Same as its previous version, the source-code in this repository includes three variants - GenTrack Simple, Strengthen, and Super - facilitating flexible reimplementation at different levels of complexity. However, this work concentrates on the optimization of GenTrack Super. Although a velocity regression was added to GenTrack Simple and Strengthen, they can be further optimized to adapt applications better. Besides, the source-code in this repository is mainly for debugging and re-development. 
 
