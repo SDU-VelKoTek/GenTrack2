@@ -63,6 +63,6 @@ https://doi.org/10.48550/arXiv.2510.24399)]
 
 [3] Toan Van Nguyen, Rasmus Gjerlund K. Christiansen, Dirk Kraft, and Leon Bodenhagen, "_GenTrack3: Hybrid Stochastic–Deterministic Online Multi-Object Tracking with Cluster-Aware Association_," 2026. _Available at_: [[GenTrack3 Preprint](https://arxiv.org/abs/2608.09581)]
 
-[4] Toan Van Nguyen, Rasmus Gjerlund K. Christiansen, Dirk Kraft, and Leon Bodenhagen, "_SODA: Simple and Online Data Association for Efficient Multi-Object Tracking_," 2026. _Available at_: [[SODA Source-code](https://github.com/SDU-VelKoTek/SODA)]
+[4] Toan Van Nguyen, Rasmus Gjerlund K. Christiansen, Dirk Kraft, and Leon Bodenhagen, "_SODA: A Simple Online Data Association Method for Multi-Object Tracking-by-Detection_," 2026. _Available at_: [[SODA Source-code](https://github.com/SDU-VelKoTek/SODA)]
 
 [5] Rasmus Gjerlund K. Christiansen, Toan Van Nguyen, Leon Bodenhagen, and Dirk Kraft, "_AutoMOTEvaluation_," 2026. _Available at_: [[AutoMOT Source-code](https://github.com/SDU-VelKoTek/AutoMOTEvaluation)]
